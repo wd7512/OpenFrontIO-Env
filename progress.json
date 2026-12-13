@@ -42,7 +42,7 @@
    "tribes": 0,
    "status": "failed",
    "evidence": "runs/cli-britannia-5-hard",
-   "note": "attempt 1: peaked 18.8k tiles at tick 1553, eliminated at tick 2253 (5 Hard nations, no durable alliance)"
+   "note": "2 attempts lost: peak 18.8k and 35.8k tiles; both ended after attacking a peer/breaking an alliance"
   },
   {
    "id": "world-10-easy",

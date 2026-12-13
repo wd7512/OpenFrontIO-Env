@@ -22,3 +22,7 @@
 - **2026-12-13, Britannia 5 nations Hard: loss.** Peaked at 18,800 tiles
   (tick 1,553) then was worn down and eliminated by tick 2,253. Five Hard
   neighbours must be split diplomatically; fighting them all at once loses.
+- **2026-12-13, Britannia 5 nations Hard retry: loss after an alliance break.**
+  Grew to 35,834 tiles (tick 2,153), broke alliance with nation-2, then
+  collapsed to 0 by tick 3,103. Breaking an alliance to attack a peer opens
+  the dogpile; keep allies and only strike players already losing.
