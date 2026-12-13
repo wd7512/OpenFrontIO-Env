@@ -39,3 +39,16 @@ Updated: 2026-12-13 ~14:10 UTC.
    compare tiles/troops at matched ticks; try a player-maintained running
    summary.
 5. Keep commits small and pushed on `research/llm-harness`.
+
+## 2026-12-13 20:10 UTC - model access blocked
+- OpenCode Go weekly limit reached (resets ~00:05 UTC, before the deadline).
+- All `opencode/*-free` models: "Free usage limit reached" (tested muse-ember
+  and hy4-flash).
+- Meta platform key (MUSE_API_KEY in gitignored .env.local) authenticates -
+  GET https://api.meta.ai/v1/models returns 200 including muse-ember-1.1 -
+  but inference returns HTTP 402 "Billing verification failed" for team
+  2204757643790737. The user must resolve billing at
+  https://dev.meta.ai/billing/?team_id=2204757643790737.
+- launch_player now supports the Meta OpenAI-compatible provider
+  (model "meta/muse-ember-1.1"); it works as soon as billing is fixed.
+- The pool keeps retrying with backoff and resumes when a limit resets.

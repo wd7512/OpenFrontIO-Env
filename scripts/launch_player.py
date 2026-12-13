@@ -27,7 +27,7 @@ import tempfile
 import time
 from pathlib import Path
 
-from openfrontbench.live_smoke import _summarise_events
+from openfrontbench.live_smoke import _summarise_events, parse_dotenv
 from openfrontbench.opencode_launcher import (
     McpServerSpec,
     build_config,
@@ -223,6 +223,37 @@ def main(argv: list[str] | None = None) -> int:
         "task": "deny",
     }
     config["permission"] = dict(restricted)
+    # Meta's platform serves Muse Ember through an OpenAI-compatible API.
+    # The key lives in the gitignored .env.local and is only referenced as
+    # {env:MUSE_API_KEY} in the config - never written into a run.
+    dotenv = (
+        parse_dotenv((REPO_ROOT / ".env.local").read_text(encoding="utf-8"))
+        if (REPO_ROOT / ".env.local").is_file()
+        else {}
+    )
+    meta_key = dotenv.get("MUSE_API_KEY")
+    if meta_key:
+        providers = config.setdefault("providers", {})
+        providers["meta"] = {
+            "package": "@opencode/ai/providers/openai-compatible",
+            "name": "Meta",
+            "settings": {
+                "baseURL": "https://api.meta.ai/v1",
+                "apiKey": "{env:MUSE_API_KEY}",
+            },
+            "models": {
+                "muse-ember-1.1": {
+                    "name": "Muse Ember 1.1 (Meta)",
+                    "type": "chat",
+                    "capabilities": {
+                        "tools": True,
+                        "input": ["text"],
+                        "output": ["text"],
+                    },
+                    "limit": {"context": 1048576, "output": 524288},
+                }
+            },
+        }
     if args.compact_buffer is not None:
         config["compaction"] = {"auto": True, "buffer": args.compact_buffer}
     for agent in config.get("agent", {}).values():
@@ -244,6 +275,8 @@ def main(argv: list[str] | None = None) -> int:
                 "no host OpenCode auth found; run `opencode auth login` first"
             )
         env = build_isolated_env(run=run)
+    if meta_key:
+        env["MUSE_API_KEY"] = meta_key
     env["OPENCODE_DISABLE_AUTOUPDATE"] = "true"
     prompt = build_prompt(args)
     (out / "player_prompt.md").write_text(prompt, encoding="utf-8")
