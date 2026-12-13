@@ -135,3 +135,14 @@
   memory. One sample, but a clean same-world contrast.
 - Rule adherence for this run (check_rules): 1 PASS / 9 FAIL - it still
   broke reserve and boat rules; the win came from volume, not discipline.
+
+## 2026-12-13 - charter batch results (v1/v2 memory)
+| run | scenario | decisions | outcome |
+|---|---|---|---|
+| cli-custom-plains-1v1-medium | plains Medium | 12 | **won** (9,021 tiles) |
+| cli-custom-world-10-easy | World 10 Easy | 120 | 316,950 tiles, no winner (self-stop) |
+| cli-custom2-plains-1v1-hard | plains Hard | 59 | **lost** to "Fork Hotel" (798 tiles left) |
+| cli-custom2-britannia-5-hard | Britannia 5 Hard | 64 | lost (0 tiles) |
+- The charter does not make the agent invincible: Britannia remains 0/3 and
+  the Hard 1v1 finally lost one. Rule adherence (check_rules) is the
+  diagnostic to watch, not only the outcome.

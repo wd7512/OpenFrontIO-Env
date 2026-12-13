@@ -151,6 +151,33 @@ def event_artifacts(
     return rows, grid
 
 
+def _started_at(run: Path) -> float:
+    """Run start: the directory's birth time, else its oldest artifact."""
+    try:
+        stat = run.stat()
+        return float(getattr(stat, "st_birthtime", stat.st_ctime))
+    except OSError:
+        return 0.0
+
+
+def _ended_at(run: Path) -> float:
+    """Run end: the newest terminal artifact (result/status/checkpoints)."""
+    candidates = [
+        run / "live_result.json",
+        run / "status.json",
+        run / "checkpoints.jsonl",
+        run / "record.json",
+    ]
+    times = [path.stat().st_mtime for path in candidates if path.is_file()]
+    return max(times) if times else _started_at(run)
+
+
+def _stamp(epoch: float | None) -> str:
+    if not epoch:
+        return "-"
+    return time.strftime("%d %b %H:%M", time.gmtime(epoch))
+
+
 def discover(runs_dir: Path) -> list[dict[str, Any]]:
     runs = []
     if not runs_dir.is_dir():
@@ -253,6 +280,8 @@ def discover(runs_dir: Path) -> list[dict[str, Any]]:
                 "latest_grid": grids[-1].name if grids else None,
                 "event_grid": event_grid,
                 "running": running,
+                "started": _started_at(run),
+                "ended": None if running else _ended_at(run),
                 "mtime": (run / "record.json").stat().st_mtime
                 if running
                 else (run / "status.json").stat().st_mtime
@@ -399,7 +428,9 @@ def run_card(run: dict[str, Any]) -> str:
     spark = sparkline(tiles)
     last = checks[-1] if checks else {}
     return f"""
-    <a class="card" href="/run/{html.escape(run["name"])}">
+    <a class="card" href="/run/{html.escape(run["name"])}"
+       data-started="{run.get("started") or 0}"
+       data-ended="{run.get("ended") or 0}">
       <div class="card-head">
         <h2>{html.escape(run["name"])}</h2>{badge}
       </div>
@@ -423,6 +454,8 @@ def run_card(run: dict[str, Any]) -> str:
       {spark}
       <div class="foot">tick {_fmt(status.get("tick", 0))} · {run["plan_decisions"]} decisions ·
         {_fmt(status.get("nations_alive", 0))} nations · {_fmt(status.get("tribes_alive", 0))} tribes</div>
+      <div class="dates">started {_stamp(run.get("started"))} ·
+        ended {_stamp(run.get("ended")) if run.get("ended") else "running"}</div>
     </a>"""
 
 
@@ -457,8 +490,15 @@ def landing(runs: list[dict[str, Any]]) -> str:
         return (
             f'<div class="divider {css}"><span class="divider-title">{title}</span>'
             f'<span class="divider-detail">{detail}</span>'
+            f'<label class="sort">sort '
+            f'<select data-block="{css}">'
+            f'<option value="started">date started</option>'
+            f'<option value="ended">date ended</option>'
+            f"</select> "
+            f'<button data-block="{css}" data-dir="desc" class="dir">↓</button>'
+            f"</label>"
             f'<span class="divider-count">{len(subset)}</span></div>'
-            f'<main class="grid">{cards}</main>'
+            f'<main class="grid" data-block="{css}">{cards}</main>'
         )
 
     ladder = progress_section(load_progress())
@@ -473,6 +513,7 @@ def landing(runs: list[dict[str, Any]]) -> str:
 {ladder}
 {section("In progress", live, "live", "games still playing")}
 {section("Completed", done, "done", f"{wins} win(s)")}
+<script>{SORT_JS}</script>
 </body></html>"""
 
 
@@ -649,6 +690,42 @@ def run_page(run: dict[str, Any]) -> str:
 </body></html>"""
 
 
+SORT_JS = """
+function sortBlock(block) {
+  const grid = document.querySelector(`main.grid[data-block="${block}"]`);
+  const select = document.querySelector(`select[data-block="${block}"]`);
+  const button = document.querySelector(`button.dir[data-block="${block}"]`);
+  if (!grid || !select || !button) return;
+  const key = select.value;
+  const dir = button.dataset.dir === 'asc' ? 1 : -1;
+  const cards = Array.from(grid.querySelectorAll('.card'));
+  cards.sort((a, b) => dir * (Number(a.dataset[key]) - Number(b.dataset[key])));
+  cards.forEach((card) => grid.appendChild(card));
+  localStorage.setItem(`sort-${block}`, JSON.stringify({ key, dir: button.dataset.dir }));
+}
+for (const block of ['live', 'done']) {
+  const select = document.querySelector(`select[data-block="${block}"]`);
+  const button = document.querySelector(`button.dir[data-block="${block}"]`);
+  if (!select || !button) continue;
+  try {
+    const saved = JSON.parse(localStorage.getItem(`sort-${block}`) || 'null');
+    if (saved) {
+      select.value = saved.key;
+      button.dataset.dir = saved.dir;
+      button.textContent = saved.dir === 'asc' ? '↑' : '↓';
+    }
+  } catch (e) {}
+  select.addEventListener('change', () => sortBlock(block));
+  button.addEventListener('click', () => {
+    button.dataset.dir = button.dataset.dir === 'asc' ? 'desc' : 'asc';
+    button.textContent = button.dataset.dir === 'asc' ? '↑' : '↓';
+    sortBlock(block);
+  });
+  sortBlock(block);
+}
+"""
+
+
 MAP_JS = """
 async function draw() {
   let grid = typeof GRID_DATA !== 'undefined' ? GRID_DATA : null;
@@ -737,6 +814,12 @@ canvas { width:100%; height:auto; border-radius:8px; background:#0b1220; }
 h2 .button { margin-left:8px; vertical-align:middle; }
 code { background:#0b1220; padding:1px 5px; border-radius:4px; }
 .foot { color:#64748b; font-size:11px; }
+.dates { color:#64748b; font-size:11px; margin-top:4px; }
+.sort { display:flex; align-items:center; gap:6px; font-size:11px;
+        text-transform:none; letter-spacing:0; font-weight:400; color:#94a3b8; }
+.sort select, .sort .dir { background:#0b1220; color:#cbd5e1; border:1px solid #334155;
+        border-radius:6px; padding:2px 6px; font-size:11px; }
+.sort .dir { cursor:pointer; }
 .divider { display:flex; align-items:center; gap:18px; margin:20px 28px 0;
            padding:16px 24px; border-radius:12px; text-transform:uppercase;
            letter-spacing:.06em; font-weight:700; }
