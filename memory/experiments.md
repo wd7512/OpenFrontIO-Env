@@ -240,3 +240,13 @@ First probe, 3 replicates per variant, matched spawn 1280,975:
   More prose rules did not help.
 - Follow-up probe: a tool-level guardrail (order_attack refuses a percent
   above safe_attack_percent unless acknowledge_risk=true) vs baseline.
+
+## 2026-12-13 - second probe: attack guardrail vs baseline (4 replicates)
+- Full-game adherence 54% vs 49%, but baseline died sooner (66.8 vs 89.0
+  decisions); first-50-decision adherence is 67% vs 58% (baseline better).
+- Best tiles: baseline 68, guardrail 16,088 - the guardrail runs survived
+  longer but did not follow rules better.
+- **Conclusion after two probes:** neither extra prose nor a refusal
+  guardrail reliably raises adherence in the matched window. Variance
+  between runs is larger than the effect at n=3-4. Adherence is dominated
+  by late-game collapse, not by prompt wording.
