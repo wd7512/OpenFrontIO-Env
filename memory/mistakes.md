@@ -19,3 +19,6 @@
   75% five decisions in a row, hit a 5,196-tile peak but fell to 0 troops and
   was eliminated by tick 503. The bordering nation was never allied. Over-
   expansion with no reserve is the single most repeated failure.
+- **2026-12-13, Britannia 5 nations Hard: loss.** Peaked at 18,800 tiles
+  (tick 1,553) then was worn down and eliminated by tick 2,253. Five Hard
+  neighbours must be split diplomatically; fighting them all at once loses.
