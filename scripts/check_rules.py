@@ -28,6 +28,7 @@ class Order:
     decision: int
     op: str
     data: dict[str, Any]
+    context: dict[str, Any] = field(default_factory=dict)
 
 
 @dataclass
@@ -91,6 +92,7 @@ def _from_events(path: Path) -> tuple[list[Order], list[Checkpoint]]:
     orders: list[Order] = []
     checkpoints: list[Checkpoint] = []
     decision = 0
+    latest_threat = 0.0
     for line in path.read_text(encoding="utf-8").splitlines():
         try:
             event = json.loads(line)
@@ -102,7 +104,9 @@ def _from_events(path: Path) -> tuple[list[Order], list[Checkpoint]]:
         tool = str(part.get("tool"))
         if not tool.startswith("game_"):
             continue
-        data = (part.get("state") or {}).get("input") or {}
+        state = part.get("state") or {}
+        data = state.get("input") or {}
+        output = state.get("output")
         op = tool[len("game_") :]
         if op == "end_decision":
             decision += 1
@@ -123,7 +127,30 @@ def _from_events(path: Path) -> tuple[list[Order], list[Checkpoint]]:
                 )
             )
         else:
-            orders.append(Order(decision + 1, op, dict(data)))
+            if op == "get_overview":
+                try:
+                    overview = json.loads(output or "{}")
+                except ValueError:
+                    overview = {}
+                human = overview.get("human") or {}
+                neighbours = [
+                    float(n.get("troops") or 0)
+                    for n in overview.get("nations") or []
+                    if n.get("borders_human")
+                ] + [
+                    float(t.get("troops") or 0)
+                    for t in overview.get("tribes_list") or []
+                ]
+                latest_threat = max(neighbours, default=0.0)
+                del human
+            orders.append(
+                Order(
+                    decision + 1,
+                    op,
+                    dict(data),
+                    {"neighbor_max_troops": latest_threat},
+                )
+            )
     return orders, checkpoints
 
 
@@ -363,6 +390,28 @@ def evaluate(run: Run) -> list[dict[str, Any]]:
         "R10",
         "FAIL" if hoard >= 5 else "PASS",
         f"longest >300k-gold stretch without a build: {hoard} decisions",
+    )
+
+    # R11 never drop below the strongest neighbour's troops
+    risky = []
+    for order in attacks:
+        neighbour = float(order.context.get("neighbor_max_troops") or 0)
+        if neighbour <= 0:
+            continue
+        percent = float(order.data.get("percent") or 0)
+        before = _checkpoint_before(run, order.decision - 1)
+        troops = before.troops if before else 0.0
+        remaining = troops * (1 - percent / 100)
+        if remaining < neighbour:
+            risky.append((order.decision, round(remaining), round(neighbour)))
+    scored = sum(
+        1 for o in attacks if float(o.context.get("neighbor_max_troops") or 0) > 0
+    )
+    add(
+        "R11",
+        "N/A" if not scored else ("FAIL" if risky else "PASS"),
+        f"{len(risky)}/{scored} attack(s) left fewer troops than the strongest "
+        f"neighbour" + (f", e.g. {risky[:4]}" if risky else ""),
     )
     return results
 

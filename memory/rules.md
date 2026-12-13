@@ -23,3 +23,6 @@ line is accountable.
   already dogpiled).
 - **R10 Gold.** Spend gold on structures when you can afford one; a hoard is
   a stalled tempo.
+- **R11 Neighbour risk.** Before an attack, check the troops you would have
+  left: if it would drop you below the strongest bordering neighbour's
+  troops, you invite an attack - shrink the attack or ally first.

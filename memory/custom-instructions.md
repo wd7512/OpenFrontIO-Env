@@ -44,6 +44,9 @@ These override the general playbook when they conflict.
 - Attack a nation only with an edge: `calculate_attack` shows
   `A >= 1.667*D`, and either `D < 0.4 * your troops` or it is already
   dogpiled.
+- **Neighbour risk.** Before an attack, check the troops you would have
+  left: if it would drop you below the strongest bordering neighbour's
+  troops, shrink the attack or ally first.
 - If a reply contains `stall_hint`, or your tiles did not change for 5
   decisions, do something different: read the grid, pick another target,
   build, or re-plan.

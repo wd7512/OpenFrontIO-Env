@@ -150,3 +150,5 @@
   decision 52 - better than the 25/30-decision pre-charter baselines, still
   no win. Isolated spawns remain the strongest survival lever (Antarctica
   survived to 122; Greenland 135; Australia 92).
+- cli-custom-britannia-5-hard (charter v1): timed out at 2,400 s after 106
+  decisions - Britannia remains unwon (0/4 attempts).
