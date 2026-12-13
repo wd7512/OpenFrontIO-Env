@@ -250,6 +250,13 @@ interface Snapshot {
   tribes: number;
   tribe_list: TribeState[];
   boats: BoatState[];
+  warships: {
+    id: string;
+    troops: number;
+    level: number;
+    x: number;
+    y: number;
+  }[];
   boat_targets: BoatTargetState[];
   units: UnitState[];
   alliances: AllianceState[];
@@ -263,6 +270,8 @@ interface Snapshot {
     name: string;
     smallID: number;
     troops: number;
+    maxTroops: number;
+    alive: boolean;
     gold: string;
     tiles: number;
     spawnTile: { x: number; y: number } | null;
@@ -1926,6 +1935,17 @@ class EngineSession {
       boats: player.units([UnitType.TransportShip]).map((boat) => ({
         id: String(boat.id()),
         troops: boat.troops(),
+      })),
+      // Warships are a different instrument from transport boats: they
+      // fight for sea control, boats only carry a landing. Kept as their
+      // own list so the agent never confuses "build a boat to defend"
+      // (warship) with "send a landing" (transport).
+      warships: player.units([UnitType.Warship]).map((ship) => ({
+        id: String(ship.id()),
+        troops: ship.troops(),
+        level: ship.level(),
+        x: game.x(ship.tile()),
+        y: game.y(ship.tile()),
       })),
       boat_targets: this.boatTargets(game, player),
       // All human units except transport ships (those live under boats, and

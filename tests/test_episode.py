@@ -134,6 +134,7 @@ def test_lifecycle_over_real_stdio() -> None:
                 assert set(payload["human"]) == {
                     "troops",
                     "max_troops",
+                    "alive",
                     "gold",
                     "tiles",
                 }
@@ -255,6 +256,7 @@ def test_overview_is_controlled_human_state_not_engine_internals() -> None:
         "id": "human-1",
         "name": "Agent",
         "troops": START_TROOPS,
+        "alive": True,
         "gold": "0",
         "tiles": 52,
         "spawn": {"x": 50, "y": 50},
@@ -278,6 +280,7 @@ def test_overview_is_controlled_human_state_not_engine_internals() -> None:
                 "tribes",
                 "tribes_list",
                 "boats",
+                "warships",
                 "boat_targets",
                 "units",
                 "alliances",

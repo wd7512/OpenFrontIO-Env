@@ -211,6 +211,7 @@ def test_tribes_projection_lists_only_bordering() -> None:
             },
         ],
         "boats": [],
+        "warships": [],
         "boat_targets": [
             {
                 "x": 5,

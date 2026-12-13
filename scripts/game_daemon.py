@@ -160,6 +160,8 @@ def compact(game: GameSession) -> dict[str, Any]:
             for a in full["alliances"]
         ],
         "alliance_requests": full["alliance_requests"],
+        "boats": full["boats"],
+        "warships": full.get("warships", []),
         "boat_targets": full["boat_targets"][:8],
         "units": [
             {

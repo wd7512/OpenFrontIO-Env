@@ -986,6 +986,16 @@ class GameSession:
             {"id": boat["id"], "troops": boat["troops"]}
             for boat in self._snapshot.get("boats", [])
         ]
+        warships = [
+            {
+                "id": ship["id"],
+                "troops": ship["troops"],
+                "level": ship.get("level"),
+                "x": ship.get("x"),
+                "y": ship.get("y"),
+            }
+            for ship in self._snapshot.get("warships", [])
+        ]
         boat_targets = [
             {
                 "x": target.get("x"),
@@ -1053,6 +1063,7 @@ class GameSession:
             "nations": nations,
             "tribes_list": tribes_list,
             "boats": boats,
+            "warships": warships,
             "boat_targets": boat_targets,
             "units": units,
             "alliances": alliances,

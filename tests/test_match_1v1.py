@@ -85,6 +85,7 @@ def test_1v1_lifecycle_through_tools() -> None:
                 "tribes",
                 "tribes_list",
                 "boats",
+                "warships",
                 "boat_targets",
                 "units",
                 "alliances",
