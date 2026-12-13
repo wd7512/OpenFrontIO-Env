@@ -154,9 +154,11 @@ async def start_solo_game(
 
 
 @mcp.tool()
-async def get_overview(ctx: Context) -> str:
-    """Current controlled human state; a pure query that never advances the simulation. Nation entries include relation (Hostile/Distrustful/Neutral/Friendly) and betrayals (a betrayer fights at a debuff); human.neutral_border says whether an expand order can still do anything, and human.build_sites gives valid (x,y) tiles for city/port/defense-post/missile-silo builds (a port needs a coastal owned tile - this is where to find one)."""
-    return json.dumps(await asyncio.to_thread(_session_of(ctx).overview))
+async def get_overview(ctx: Context, detail: str = "auto") -> str:
+    """Current controlled human state; a pure query that never advances the simulation. detail="auto" keeps context small by listing bordering nations, dead ones and the top 8 by tiles; "full" lists all. Nation entries include relation (Hostile/Distrustful/Neutral/Friendly) and betrayals (a betrayer fights at a debuff); human.neutral_border says whether an expand order can still do anything, human.safe_attack_percent is the largest slider that keeps a 25% reserve and stays above the strongest neighbour, and human.build_sites gives valid (x,y) tiles for city/port/defense-post/missile-silo builds (a port needs a coastal owned tile - this is where to find one)."""
+    if detail not in ("auto", "full"):
+        raise SessionError('detail must be "auto" or "full"')
+    return json.dumps(await asyncio.to_thread(_session_of(ctx).overview, detail))
 
 
 @mcp.tool()

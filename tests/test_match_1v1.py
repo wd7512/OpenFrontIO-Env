@@ -95,6 +95,7 @@ def test_1v1_lifecycle_through_tools() -> None:
                 "nations",
                 "attacks",
                 "incoming_attacks",
+                "nations_note",
             }
             assert set(overview["nations"][0]) == {
                 "id",

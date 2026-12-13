@@ -223,11 +223,34 @@ class GameSession:
                     self._label = MATCH_LABEL
             return self._project("started")
 
-    def overview(self) -> dict[str, Any]:
-        """Pure query: returns the current human state without ticking."""
+    def overview(self, detail: object = "full") -> dict[str, Any]:
+        """Pure query: returns the current human state without ticking.
+
+        ``detail="auto"`` trims the nation list to the players that matter
+        for a decision (every bordering nation plus the top 8 by tiles),
+        which keeps long games' context small; ``"full"`` returns all.
+        """
         with self._lock:
             self._require_running()
-            return self._project("running")
+            payload = self._project("running")
+            if detail == "auto":
+                nations = payload["nations"]
+                top = sorted(
+                    (n for n in nations if n.get("alive", True)),
+                    key=lambda n: n["tiles"],
+                    reverse=True,
+                )[:8]
+                keep = {
+                    n["id"]
+                    for n in nations
+                    if n.get("borders_human") or not n.get("alive", True)
+                } | {n["id"] for n in top}
+                payload["nations"] = [n for n in nations if n["id"] in keep]
+                payload["nations_note"] = (
+                    f"{len(nations)} nations total; showing bordering, dead "
+                    "and top 8 by tiles (detail=full for all)"
+                )
+            return payload
 
     def grid(self, step: object = 12) -> dict[str, Any]:
         """Read-only downsampled ownership grid (no game mutation)."""
