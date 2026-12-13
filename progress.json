@@ -31,7 +31,7 @@
    "tribes": 0,
    "status": "done",
    "evidence": "runs/cli-plains-1v1-hard",
-   "note": "DeepSeek v4.1 Flash via CLI+MCP: 24 decisions, won (9,532 tiles)"
+   "note": "won twice via CLI+MCP DeepSeek v4.1 Flash: 24 decisions / 9,532 tiles and 13 decisions / 8,944 tiles"
   },
   {
    "id": "britannia-5-hard",

@@ -52,3 +52,7 @@
   probes) but keep our own MCP game harness, since the game tools and replay
   evidence are domain-specific. Not installed: it targets its own benchmark
   suites and would not add game capability in the remaining window.
+
+## 2026-12-13 - plains 1v1 Hard, second win (DeepSeek v4.1 Flash)
+- 13 decisions, winner "Agent", 8,944 tiles. Hard 1v1 is now 2/2 with the
+  current memory + MCP tools; still a small sample.
