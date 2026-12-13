@@ -1,4 +1,18 @@
-# OpenFront solo playbook — tempo, boats, exchange rates
+# STOP RULES - read these first, every decision
+
+1. Read `max_troops` in the overview. Never attack while `troops` is below
+   30% of max if any nation borders you - you must be able to survive the
+   counter.
+2. Expansion slider is 20-30%, not 50-100%. Every extra percent is troops
+   that cannot defend you.
+3. Before attacking a player, call `calculate_attack` (or do the math):
+   only attack when the attack troops A >= 1.667 * defender troops D.
+4. If a bordering nation has more troops than you, request an alliance;
+   do not attack it.
+5. Never start a war on two fronts. Finish one target before the next.
+6. Spend gold on cities when you can afford one - cities raise max troops.
+
+# OpenFront solo playbook - tempo, boats, exchange rates
 
 ## Ethos
 - One decision = 50 ticks (5 s). Make the single highest-value order each decision; idle decisions are lost growth. A fresh land attack on a target you already attack merges into that push, so re-attack to top a winner up — but cancel a losing push (cancel_attack / cancel_boat exist; ~25% retreat malus) instead of letting it drain to zero.

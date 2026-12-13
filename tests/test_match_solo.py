@@ -138,3 +138,24 @@ def test_grid_tool_is_a_read_only_projection() -> None:
             assert "human" in grid["legend"].values()
 
     asyncio.run(scenario())
+
+
+def test_scratchpad_notes_roundtrip() -> None:
+    """add_note/get_notes keep the player's plan server-side."""
+
+    async def scenario() -> None:
+        async with _client() as session:
+            is_err, _ = await _call(session, "start_smoke_game", {})
+            assert is_err is False
+            is_err, text = await _call(
+                session, "add_note", {"text": "plan: expand north, ally nation-2"}
+            )
+            assert is_err is False
+            assert json.loads(text)["notes"] == 1
+            is_err, text = await _call(session, "get_notes", {})
+            assert is_err is False
+            notes = json.loads(text)["notes"]
+            assert notes[0]["text"] == "plan: expand north, ally nation-2"
+            assert notes[0]["tick"] >= 0
+
+    asyncio.run(scenario())

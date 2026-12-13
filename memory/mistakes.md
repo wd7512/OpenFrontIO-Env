@@ -15,3 +15,7 @@
   act; after it, expansion and tribe farming should start immediately.
 - **Don't judge a policy by kills.** The metric is land; density-ascending
   targets maximize land per troop.
+- **2026-12-13, plains 1v1 Medium (DeepSeek v4.1 Flash): loss.** Expanded at
+  75% five decisions in a row, hit a 5,196-tile peak but fell to 0 troops and
+  was eliminated by tick 503. The bordering nation was never allied. Over-
+  expansion with no reserve is the single most repeated failure.

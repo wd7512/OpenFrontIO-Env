@@ -1,0 +1,41 @@
+# Progress and next steps
+
+Updated: 2026-12-13 ~14:10 UTC.
+
+## Where we are
+- Harness: pure-LLM player runs through the real OpenCode CLI + game MCP
+  server (`scripts/launch_player.py`). No in-engine policy, no governor.
+- Ladder: plains 1v1 Easy won twice:
+  - Muse Ember 1.1 Free subagent: 13 decisions, tick 653, 9,695 tiles.
+  - CLI+MCP DeepSeek v4.1 Flash: 8 decisions, tick 403, 8,436 tiles (84%).
+- Medium 1v1 in flight; Hard next; then small World scenarios.
+- Dashboard: http://127.0.0.1:8787 (runs, checkpoints, maps, curriculum).
+
+## Model access (checked 2026-12-13)
+- Muse Ember 1.1 Free exists locally (`opencode-go/muse-ember-1.1-free`,
+  `opencode/muse-ember-1.1-free`) and on OpenRouter
+  (`meta/muse-ember-1.1:free`).
+- It is currently rate-limited in this environment (free usage limit, retry
+  ~10h). Per the user's direction, runs fall back to
+  `opencode-go/deepseek-v4.1-flash`. Record the model on every result; never
+  silently swap it.
+
+## Harness facts learned
+- OpenCode v2.4.1: MCP config is `mcp.servers`; `--pure` no longer exists;
+  `--standalone` gives a private server that actually reads the generated
+  config; the shared service ignores `OPENCODE_CONFIG`.
+- `agent` config works in a standalone session, but the wildcard permission
+  does not remove built-in tools - deny bash/read/edit/write explicitly.
+- The player needs `--standalone` for MCP tools to load; opencode-go auth
+  from the host `auth.json` works for DeepSeek v4.1 Flash.
+
+## Next
+1. Finish Medium and Hard 1v1, tick the ladder.
+2. World 10 nations Easy -> 20 Medium -> 30+100 Hard.
+3. Coach memory after each game (fold the player's report into
+   `memory/playbook.md` / `mistakes.md`) and measure whether the next game
+   improves.
+4. Context-degradation experiment: same scenario, different decision caps,
+   compare tiles/troops at matched ticks; try a player-maintained running
+   summary.
+5. Keep commits small and pushed on `research/llm-harness`.

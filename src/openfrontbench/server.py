@@ -166,6 +166,18 @@ async def get_grid(ctx: Context, step: StrictInt | str = 12) -> str:
 
 
 @mcp.tool()
+async def add_note(ctx: Context, text: str) -> str:
+    """Append a short note to the session scratchpad. Notes survive context compaction and are read back with get_notes - keep your plan, key numbers and open questions there in long games."""
+    return json.dumps(await asyncio.to_thread(_session_of(ctx).add_note, text))
+
+
+@mcp.tool()
+async def get_notes(ctx: Context) -> str:
+    """Read the scratchpad notes written with add_note (oldest first)."""
+    return json.dumps(await asyncio.to_thread(_session_of(ctx).notes))
+
+
+@mcp.tool()
 async def end_decision(ctx: Context, decision: StrictInt | str | None = None) -> str:
     """Advance exactly 50 sim ticks for one decision and return a compact human snapshot (troops, gold, tiles, spawn phase, winner). Pass the next expected decision integer when you know it (stale values are rejected); omit it to just advance."""
     expected = _coerce_int(decision, "decision")

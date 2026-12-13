@@ -65,6 +65,8 @@ SOLO_SCENARIO = "britannia-solo-nations"
 SOLO_LABEL = "solo-vs-nations"
 TRIBAL_LABEL = "solo-vs-tribes"
 DECISION_TICKS = 50
+MAX_NOTES = 100
+MAX_NOTE_CHARS = 2_000
 MAX_TOOL_NATIONS = 100
 MAX_TOOL_TRIBES = 500
 # Production bound for build/upgrade amount (MAX_UPGRADE_AMOUNT in Game.ts).
@@ -112,6 +114,7 @@ class GameSession:
         self._closed = False
         self._scenario = SMOKE_SCENARIO
         self._label = SMOKE_LABEL
+        self._notes: list[dict[str, Any]] = []
 
     def start(
         self,
@@ -229,6 +232,30 @@ class GameSession:
             self._require_running()
             assert self._engine is not None
             return self._engine.grid(step=step)
+
+    def add_note(self, text: object) -> dict[str, Any]:
+        """Append a short note to the session scratchpad (survives compaction).
+
+        The player uses this to keep its plan and hard-won facts across long
+        games; notes live in the server process, not the LLM context, so an
+        automatic context compaction does not erase them. Bounded: at most
+        MAX_NOTES notes of MAX_NOTE_CHARS characters.
+        """
+        if not isinstance(text, str) or not text.strip():
+            raise SessionError("note text must be a non-empty string")
+        with self._lock:
+            self._require_open()
+            self._notes.append(
+                {"tick": self._tick, "text": text.strip()[:MAX_NOTE_CHARS]}
+            )
+            del self._notes[:-MAX_NOTES]
+            return {"notes": len(self._notes)}
+
+    def notes(self) -> dict[str, Any]:
+        """Return the scratchpad notes (oldest first)."""
+        with self._lock:
+            self._require_open()
+            return {"notes": list(self._notes)}
 
     def end_decision(self, expected: int | None = None) -> dict[str, Any]:
         """Advance exactly ``DECISION_TICKS`` sim ticks for one decision.
