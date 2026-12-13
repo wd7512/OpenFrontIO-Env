@@ -115,6 +115,8 @@ class GameSession:
         self._scenario = SMOKE_SCENARIO
         self._label = SMOKE_LABEL
         self._notes: list[dict[str, Any]] = []
+        self._last_tiles: int | None = None
+        self._stall_decisions = 0
 
     def start(
         self,
@@ -285,7 +287,13 @@ class GameSession:
             self._decision += 1
             self._capture_record()
             human = snapshot["human"]
-            return {
+            tiles = int(human["tiles"])
+            if tiles == self._last_tiles:
+                self._stall_decisions += 1
+            else:
+                self._stall_decisions = 0
+                self._last_tiles = tiles
+            reply = {
                 "decision": self._decision,
                 "tick": self._tick,
                 "in_spawn_phase": bool(snapshot["inSpawnPhase"]),
@@ -296,7 +304,16 @@ class GameSession:
                     "gold": human["gold"],
                     "tiles": human["tiles"],
                 },
+                "stall_decisions": self._stall_decisions,
             }
+            if self._stall_decisions >= 5:
+                reply["stall_hint"] = (
+                    f"tiles unchanged for {self._stall_decisions} decisions: "
+                    "stop repeating orders - read the overview/grid, pick a "
+                    "different target, use a listed boat_target, build a city, "
+                    "or re-plan"
+                )
+            return reply
 
     def _capture_record(self) -> None:
         """Persist the replay tape alongside grid frames.
@@ -499,6 +516,17 @@ class GameSession:
             self._tick = int(snapshot["tick"])
             payload = self._project("boat-ordered")
             payload["order"] = {"percent": share, "troops": troops}
+            listed = [
+                (t.get("x"), t.get("y"))
+                for t in self._snapshot.get("boat_targets", [])
+                if isinstance(t, dict)
+            ]
+            if (x, y) not in listed:
+                payload["warning"] = (
+                    "target is not in boat_targets; the landing may be wasted "
+                    "(landing on your own tile refunds only 75%). "
+                    f"listed targets: {listed[:8]}"
+                )
             return payload
 
     def order_cancel_boat(self, unit_id: object) -> dict[str, Any]:
@@ -981,6 +1009,7 @@ class GameSession:
             "next_decision": self._decision + 1,
             "in_spawn_phase": self._snapshot["inSpawnPhase"],
             "winner": self._snapshot.get("winner"),
+            "stall_decisions": self._stall_decisions,
             "tribes": self._snapshot.get("tribes", 0),
             "human": {
                 "id": "human-1",

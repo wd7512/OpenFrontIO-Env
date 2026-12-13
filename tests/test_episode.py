@@ -139,6 +139,7 @@ def test_lifecycle_over_real_stdio() -> None:
                 }
                 assert payload["in_spawn_phase"] is False
                 assert payload["winner"] is None
+                assert "stall_decisions" in payload
 
             is_err, ov_text = await _call(session, "get_overview", {})
             final = json.loads(ov_text)
@@ -273,6 +274,7 @@ def test_overview_is_controlled_human_state_not_engine_internals() -> None:
                 "next_decision",
                 "in_spawn_phase",
                 "winner",
+                "stall_decisions",
                 "tribes",
                 "tribes_list",
                 "boats",

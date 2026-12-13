@@ -74,3 +74,17 @@
 - Confirms the target scenario's difficulty: the human must survive a dense
   Hard neighbourhood; early wars are fatal. Next attempts should prioritise
   alliances and neutral expansion over attacking nations.
+
+## 2026-12-13 - World 10 Easy variance: three runs, three regimes
+| run | seed | decisions | outcome |
+|---|---|---|---|
+| cli-world-10-easy | WORLD10E | 250 | 395,634 tiles (60.7%), decision cap |
+| cli-world-10-easy-c400 | WORLD10E | 400 | stuck at 150,529 from decision 121-280, ended 96,110 |
+| cli-world-10-easy-b | WORLD10F | 249 | peaked 258,806 at decision 168, then dogpiled to 864 |
+
+- The c400 run idled for ~160 decisions at max troops while spamming boat
+  attacks at unlisted coordinates; the harness now returns `stall_hint`
+  when tiles do not change for 5 decisions and warns on unlisted boat
+  targets. Same seed will be rerun as a matched A/B.
+- The b-run shows the other late-game failure: snowball to #1, then the
+  dogpile. Alliances late in the game are the missing behaviour.

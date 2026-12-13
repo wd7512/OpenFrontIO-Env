@@ -11,6 +11,9 @@
    do not attack it.
 5. Never start a war on two fronts. Finish one target before the next.
 6. Spend gold on cities when you can afford one - cities raise max troops.
+7. If the tool reply contains `stall_hint` (tiles unchanged for 5 decisions),
+   STOP repeating orders: re-read the overview and grid, pick a different
+   target, and use only listed `boat_targets` for boat attacks.
 
 # OpenFront solo playbook - tempo, boats, exchange rates
 
