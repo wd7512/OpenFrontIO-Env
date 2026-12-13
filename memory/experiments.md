@@ -146,3 +146,7 @@
 - The charter does not make the agent invincible: Britannia remains 0/3 and
   the Hard 1v1 finally lost one. Rule adherence (check_rules) is the
   diagnostic to watch, not only the outcome.
+- cli-custom2-world-50-400-hard (charter v2, random spawn): eliminated at
+  decision 52 - better than the 25/30-decision pre-charter baselines, still
+  no win. Isolated spawns remain the strongest survival lever (Antarctica
+  survived to 122; Greenland 135; Australia 92).
