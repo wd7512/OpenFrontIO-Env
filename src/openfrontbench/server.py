@@ -157,6 +157,15 @@ async def get_overview(ctx: Context) -> str:
 
 
 @mcp.tool()
+async def get_grid(ctx: Context, step: StrictInt | str = 12) -> str:
+    """Read-only ownership grid downsampled by step (>= 4): RLE cells with a legend, so you can see where you, nations, tribes, neutral land and water are. No game mutation."""
+    size = _coerce_int(step, "step")
+    if size is None:
+        raise SessionError("step must be an integer >= 4")
+    return json.dumps(await asyncio.to_thread(_session_of(ctx).grid, size))
+
+
+@mcp.tool()
 async def end_decision(ctx: Context, decision: StrictInt | str | None = None) -> str:
     """Advance exactly 50 sim ticks for one decision and return a compact human snapshot (troops, gold, tiles, spawn phase, winner). Pass the next expected decision integer when you know it (stale values are rejected); omit it to just advance."""
     expected = _coerce_int(decision, "decision")

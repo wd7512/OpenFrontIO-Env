@@ -223,6 +223,13 @@ class GameSession:
             self._require_running()
             return self._project("running")
 
+    def grid(self, step: object = 12) -> dict[str, Any]:
+        """Read-only downsampled ownership grid (no game mutation)."""
+        with self._lock:
+            self._require_running()
+            assert self._engine is not None
+            return self._engine.grid(step=step)
+
     def end_decision(self, expected: int | None = None) -> dict[str, Any]:
         """Advance exactly ``DECISION_TICKS`` sim ticks for one decision.
 

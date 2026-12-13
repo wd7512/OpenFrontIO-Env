@@ -121,3 +121,20 @@ def test_europe_ffa_is_the_default_solo() -> None:
             assert is_err is False
 
     asyncio.run(scenario())
+
+
+def test_grid_tool_is_a_read_only_projection() -> None:
+    """get_grid returns the downsampled ownership map without ticking."""
+
+    async def scenario() -> None:
+        async with _client() as session:
+            is_err, _ = await _call(session, "start_smoke_game", {})
+            assert is_err is False
+            is_err, text = await _call(session, "get_grid", {"step": 12})
+            assert is_err is False
+            grid = json.loads(text)
+            assert grid["cols"] > 0 and grid["rows"] > 0
+            assert grid["step"] == 12
+            assert "human" in grid["legend"].values()
+
+    asyncio.run(scenario())
