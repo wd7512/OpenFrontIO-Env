@@ -41,3 +41,14 @@
 - CLI+MCP player, 24 decisions, winner "Agent", 9,532 tiles. Same memory
   as the Medium win; the model kept a reserve and used calculate_attack
   before committing.
+
+## 2026-12-13 - alternative harness survey
+- Google Research **Harness²** (arXiv 2610.14224) is the closest published
+  framework: it treats the harness as 8 editable components (system prompt,
+  guardrails, memory, tool guidance, subagents, skills, scripts, plugins) and
+  improves them by Propose-Probe-Compose recursion with an EXPERIENCE.md
+  library, keeping model weights fixed. It supports OpenCode executors.
+- We adopt its methodology (memory-as-library, evidence-backed edits, matched
+  probes) but keep our own MCP game harness, since the game tools and replay
+  evidence are domain-specific. Not installed: it targets its own benchmark
+  suites and would not add game capability in the remaining window.

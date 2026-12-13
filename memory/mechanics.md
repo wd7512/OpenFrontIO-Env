@@ -21,3 +21,17 @@
   are cheaper than wars.
 - Defense posts multiply attacker losses ~5x inside their radius.
 - Tribes are bots: 1/3 max troops, half regen, accept alliances freely.
+
+## World map specifics
+- 2000x1000, 651,569 land tiles, 80% win bar = 521,255 tiles.
+- Big separated landmasses (Americas, Eurasia+Africa, Australia,
+  Antarctica, islands): a land war cannot cross water - boats are required
+  to reach another continent, and boat_targets in the overview lists
+  reachable coasts.
+- 50 nations spawn across the map; the strongest snowball by eating tribes
+  and weaker neighbours. Alliances are geographic: your neighbours are the
+  only players that can attack you by land.
+- The 400 tribes are usually gone by ~tick 2000: the early race for tribal
+  land decides who snowballs.
+- A full game can run to the 170-minute hard limit (1,020,000 ticks), so
+  long-run survival and economy matter as much as the opening.
