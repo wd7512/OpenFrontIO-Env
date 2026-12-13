@@ -169,6 +169,12 @@ def test_britannia_solo_default_through_tools() -> None:
             assert estimate["pins_loss_floor"] in (True, False)
             assert "strongest_neighbour_troops" in estimate
             assert "reserve_vs_neighbour" in estimate
+            is_err, text = await _call(session, "calculate_defense", {})
+            assert is_err is False, text
+            defense = json.loads(text)
+            assert defense["incoming_total"] >= 0
+            assert 1 <= defense["counter_percent"] <= 100
+            assert "reserve_after" in defense
             home_tiles = started["human"]["tiles"]
 
             is_err, text = await _call(

@@ -441,6 +441,67 @@ class GameSession:
             estimate["reserve_vs_neighbour"] = estimate["reserve_after"] - neighbour
             return estimate
 
+    def calculate_defense(self) -> dict[str, Any]:
+        """Deterministic defence numbers for the current incoming attacks.
+
+        Aggregates non-retreating incoming troops per attacker, finds the
+        largest one, and reports the counter size that would cancel the
+        incoming 1:1 and push the attacker (``incoming + 1.667*attacker``) as
+        a slider percent, whether that is affordable without going below the
+        reserve, and the reserve left. Pure math; the decision stays with the
+        caller.
+        """
+        with self._lock:
+            self._require_running()
+            assert self._snapshot is not None
+            human = self._snapshot["human"]
+            troops = float(human["troops"])
+            max_troops = float(human.get("maxTroops") or 0)
+            incoming: dict[str, float] = {}
+            for attack in self._snapshot.get("incoming_attacks", []):
+                if attack.get("retreating"):
+                    continue
+                name = str(attack.get("attacker"))
+                incoming[name] = incoming.get(name, 0.0) + float(
+                    attack.get("troops") or 0
+                )
+            total = sum(incoming.values())
+            nations = {n["name"]: n for n in self._snapshot.get("nations", [])}
+            tribes = {t["name"]: t for t in self._snapshot.get("tribe_list", [])}
+            largest_name = max(incoming, key=incoming.get) if incoming else None
+            largest = (
+                (nations.get(largest_name) or tribes.get(largest_name))
+                if largest_name
+                else None
+            )
+            largest_troops = float(largest["troops"]) if largest else 0.0
+            needed = total + (1.667 * largest_troops if largest else 0.0)
+            percent = (
+                max(1, min(100, math.ceil(100 * needed / troops))) if troops else 100
+            )
+            counter_troops = troops * percent / 100
+            reserve = troops - counter_troops
+            return {
+                "incoming_total": total,
+                "incoming": [
+                    {"from": name, "troops": value}
+                    for name, value in sorted(incoming.items(), key=lambda kv: -kv[1])
+                ],
+                "largest_attacker": {
+                    "name": largest_name,
+                    "troops": largest_troops,
+                    "borders_you": bool(
+                        largest and largest.get("borders_human", not nations)
+                    ),
+                },
+                "counter_percent": percent,
+                "counter_troops": counter_troops,
+                "affordable_with_reserve": reserve >= 0.25 * max_troops,
+                "reserve_after": reserve,
+                "reserve_fraction_after": reserve / max_troops if max_troops else 0,
+                "max_troops": max_troops,
+            }
+
     def order_attack(self, target: object, percent: object = 20) -> dict[str, Any]:
         """Order the human to expand or attack, then project the result.
 
