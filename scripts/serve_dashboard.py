@@ -59,9 +59,18 @@ def progress_section(items: list[dict[str, Any]]) -> str:
         mark = {"done": "✓", "active": "▶", "failed": "✗"}.get(status, "○")
         evidence = item.get("evidence") or ""
         note = item.get("note") or ""
-        detail = (
-            f'<span class="ev">{html.escape(str(evidence))}</span>' if evidence else ""
-        )
+        evidence_name = str(evidence).removeprefix("runs/").strip("/")
+        if evidence_name and (RUNS_DIR / evidence_name).is_dir():
+            detail = (
+                f'<a class="ev" href="/run/{html.escape(evidence_name)}">'
+                f"{html.escape(evidence_name)}</a>"
+            )
+        else:
+            detail = (
+                f'<span class="ev">{html.escape(str(evidence))}</span>'
+                if evidence
+                else ""
+            )
         if note:
             detail += f' <span class="note">{html.escape(str(note))}</span>'
         rows.append(
@@ -437,7 +446,8 @@ def run_card(run: dict[str, Any]) -> str:
     return f"""
     <a class="card" href="/run/{html.escape(run["name"])}"
        data-started="{run.get("started") or 0}"
-       data-ended="{run.get("ended") or 0}">
+       data-ended="{run.get("ended") or 0}"
+       data-tick="{status.get("tick") or 0}">
       <div class="card-head">
         <h2>{html.escape(run["name"])}</h2>{badge}
       </div>
@@ -646,6 +656,12 @@ def landing(runs: list[dict[str, Any]]) -> str:
         cards = "\n".join(run_card(run) for run in subset) or (
             '<p class="muted">nothing here yet</p>'
         )
+        extra = (
+            '<label class="sort"><input type="checkbox" id="hide-empty" '
+            "checked> hide empty (tick 0)</label>"
+            if css == "done"
+            else ""
+        )
         return (
             f'<div class="divider {css}"><span class="divider-title">{title}</span>'
             f'<span class="divider-detail">{detail}</span>'
@@ -656,6 +672,7 @@ def landing(runs: list[dict[str, Any]]) -> str:
             f"</select> "
             f'<button data-block="{css}" data-dir="desc" class="dir">↓</button>'
             f"</label>"
+            f"{extra}"
             f'<span class="divider-count">{len(subset)}</span></div>'
             f'<main class="grid" data-block="{css}">{cards}</main>'
         )
@@ -873,6 +890,18 @@ function sortBlock(block) {
   cards.sort((a, b) => dir * (Number(a.dataset[key]) - Number(b.dataset[key])));
   cards.forEach((card) => grid.appendChild(card));
   localStorage.setItem(`sort-${block}`, JSON.stringify({ key, dir: button.dataset.dir }));
+}
+const hideEmpty = document.getElementById('hide-empty');
+function applyEmptyFilter() {
+  const on = hideEmpty ? hideEmpty.checked : false;
+  document.querySelectorAll('main.grid[data-block="done"] .card').forEach((card) => {
+    const tick = Number(card.dataset.tick || 0);
+    card.style.display = on && tick === 0 ? 'none' : '';
+  });
+}
+if (hideEmpty) {
+  hideEmpty.addEventListener('change', applyEmptyFilter);
+  applyEmptyFilter();
 }
 for (const block of ['live', 'done']) {
   const select = document.querySelector(`select[data-block="${block}"]`);
