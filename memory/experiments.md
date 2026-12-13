@@ -254,6 +254,7 @@ First probe, 3 replicates per variant, matched spawn 1280,975:
 ## 2026-12-13 - local Qwen4 35B (llama.cpp-compatible server)
 - Endpoint http://127.0.0.1:8050/v1 serves unsloth/Qwen4-35B-A3B-GGUF:UD-Q4_K_M
   (1M context, vision, reasoning).
-- 3 games in parallel on plains 1v1 Hard: ~2.5-3 min per decision; one
-  timed out after 11 decisions in 30 min. It can play, but it is far too slow
-  for long World games at this concurrency; use it for short probes only.
+- 3 games in parallel on plains 1v1 Hard: ~2.5-3 min per decision; all three
+  hit the 30-min timeout at 6, 9 and 11 decisions. It can play, but it is far
+  too slow for long World games at this concurrency; use it for short probes
+  only (or one game at a time).
