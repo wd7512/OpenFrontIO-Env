@@ -32,7 +32,7 @@ SCENARIOS: list[dict[str, object]] = [
     {
         "map": "plains",
         "nations": 1,
-        "tribes": 0,
+        "tribes": 25,
         "difficulty": "hard",
         "max_decisions": 80,
         "timeout": 1800,
@@ -40,7 +40,7 @@ SCENARIOS: list[dict[str, object]] = [
     {
         "map": "britannia",
         "nations": 5,
-        "tribes": 0,
+        "tribes": 60,
         "difficulty": "hard",
         "max_decisions": 120,
         "timeout": 2400,
@@ -48,7 +48,7 @@ SCENARIOS: list[dict[str, object]] = [
     {
         "map": "world",
         "nations": 10,
-        "tribes": 0,
+        "tribes": 120,
         "difficulty": "easy",
         "max_decisions": 400,
         "timeout": 9000,
@@ -56,7 +56,7 @@ SCENARIOS: list[dict[str, object]] = [
     {
         "map": "world",
         "nations": 20,
-        "tribes": 0,
+        "tribes": 250,
         "difficulty": "medium",
         "max_decisions": 400,
         "timeout": 9000,
@@ -64,7 +64,7 @@ SCENARIOS: list[dict[str, object]] = [
     {
         "map": "world",
         "nations": 50,
-        "tribes": 400,
+        "tribes": 100,
         "difficulty": "hard",
         "max_decisions": 400,
         "timeout": 10800,
@@ -74,6 +74,7 @@ SCENARIOS: list[dict[str, object]] = [
 
 ACTIVE_SCENARIOS = SCENARIOS
 SPAWNS: list[str] = [""]
+COMPACT_BUFFER: int | None = None
 
 
 def alive(pid: int | None) -> bool:
@@ -174,6 +175,8 @@ def launch(slot: str, model: str, state: dict) -> tuple[int, str]:
     ]
     if spawn:
         argv.extend(["--spawn", spawn])
+    if COMPACT_BUFFER:
+        argv.extend(["--compact-buffer", str(COMPACT_BUFFER)])
     POOL.mkdir(parents=True, exist_ok=True)
     log_file = POOL / f"{name}.log"
     handle = log_file.open("ab")
@@ -220,6 +223,12 @@ def main(argv: list[str] | None = None) -> int:
         help="repeatable spawn x,y for target games (rotates across launches)",
     )
     parser.add_argument(
+        "--compact-buffer",
+        type=int,
+        default=None,
+        help="pass an early-compaction buffer to every launched game",
+    )
+    parser.add_argument(
         "--target-tribes",
         type=int,
         default=None,
@@ -241,7 +250,8 @@ def main(argv: list[str] | None = None) -> int:
             logging.StreamHandler(),
         ],
     )
-    global ACTIVE_SCENARIOS, SPAWNS
+    global ACTIVE_SCENARIOS, SPAWNS, COMPACT_BUFFER
+    COMPACT_BUFFER = args.compact_buffer
     if args.spawn:
         SPAWNS = args.spawn
     if args.target_tribes is not None:
