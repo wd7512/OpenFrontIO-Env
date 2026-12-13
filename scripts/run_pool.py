@@ -73,13 +73,57 @@ SCENARIOS: list[dict[str, object]] = [
 
 
 def alive(pid: int | None) -> bool:
+    """True only for a live (non-zombie) process we can still own."""
     if not pid:
         return False
     try:
         os.kill(pid, 0)
-        return True
     except OSError:
         return False
+    try:
+        reaped, _ = os.waitpid(pid, os.WNOHANG)
+        if reaped == pid:
+            return False  # it was a zombie: reap and free the slot
+    except ChildProcessError:
+        pass  # not our child (supervisor restarted): trust the signal check
+    return True
+
+
+def run_name_of(pid: int | None) -> str | None:
+    """The --name of a live launcher process, if pid is one."""
+    if not pid:
+        return None
+    try:
+        out = subprocess.run(
+            ["ps", "-p", str(pid), "-o", "command="],
+            capture_output=True,
+            text=True,
+            timeout=5,
+        ).stdout
+    except (OSError, subprocess.SubprocessError):
+        return None
+    if "launch_player.py" not in out:
+        return None
+    marker = "--name "
+    if marker not in out:
+        return None
+    return out.split(marker, 1)[1].split()[0]
+
+
+def owns(pid: int | None, name: str | None) -> bool:
+    """Whether pid really is the launcher for this slot (guards pid reuse)."""
+    if not pid or not name:
+        return False
+    try:
+        out = subprocess.run(
+            ["ps", "-p", str(pid), "-o", "command="],
+            capture_output=True,
+            text=True,
+            timeout=5,
+        ).stdout
+    except (OSError, subprocess.SubprocessError):
+        return False
+    return "launch_player.py" in out and name in out
 
 
 def load_state() -> dict:
@@ -94,7 +138,7 @@ def save_state(state: dict) -> None:
     (POOL / "state.json").write_text(json.dumps(state, indent=1), encoding="utf-8")
 
 
-def launch(slot: str, model: str, state: dict) -> int:
+def launch(slot: str, model: str, state: dict) -> tuple[int, str]:
     state["seed"] = int(state.get("seed", 0)) + 1
     seed = f"POOL{zlib.crc32(model.encode()) % 1000:03d}{state['seed']:04d}"
     scenario = SCENARIOS[(state["seed"] + len(slot)) % len(SCENARIOS)]
@@ -142,7 +186,7 @@ def launch(slot: str, model: str, state: dict) -> int:
         scenario["difficulty"],
         process.pid,
     )
-    return process.pid
+    return process.pid, name
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -189,6 +233,18 @@ def main(argv: list[str] | None = None) -> int:
         return 0
     state = load_state()
     slots: dict[str, dict] = state.setdefault("slots", {})
+    # A restarted supervisor must not mistake a recycled pid for its game,
+    # but it should adopt a still-running launcher instead of duplicating it.
+    for slot, entry in slots.items():
+        pid = entry.get("pid")
+        if not pid or owns(pid, entry.get("name")):
+            continue
+        name = run_name_of(pid)
+        if name:
+            entry["name"] = name
+            LOG.info("adopted %s for slot %s", name, slot)
+        else:
+            entry["pid"] = None
     stopping = False
 
     def stop(_signum: int, _frame: object) -> None:
@@ -205,8 +261,15 @@ def main(argv: list[str] | None = None) -> int:
                 continue
             if time.time() < float(entry.get("next") or 0):
                 continue
-            pid = launch(slot, model, state)
-            entry.update({"pid": pid, "model": model, "launched": time.time()})
+            pid, name = launch(slot, model, state)
+            entry.update(
+                {
+                    "pid": pid,
+                    "name": name,
+                    "model": model,
+                    "launched": time.time(),
+                }
+            )
             save_state(state)
         # Reap finished slots: a fast failure backs off, a long game relaunches.
         for slot, entry in slots.items():

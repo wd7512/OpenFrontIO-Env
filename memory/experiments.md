@@ -178,3 +178,15 @@
   (matches Greenland's 135; still no 50/400 win).
 - Model pool started: 5 Muse slots (cycling Muse Ember 1.1 Free and Muse
   Spark 1.3 Contributor) + 5 Hy4 Flash slots, supervised by run_pool.py.
+
+## 2026-12-13 - model pool, first batch (10 slots)
+- hy4-flash (5): 1 win (plains Hard, 14 dec), one 400-decision World 10 Easy
+  run reached 292,121 tiles (44.8%), three losses.
+- muse-spark-1.3-contributor (2): 1 win (plains Hard, 19 dec), one World 20
+  Medium ended at 2,964 tiles.
+- muse-ember-1.1-free (3): one run made 0 decisions (free limit), two long
+  World games were still playing when the supervisor was restarted.
+- Supervisor bug: finished launcher children stayed zombies, so slots never
+  freed and the pool silently stopped launching. Fixed with zombie-aware
+  reaping and pid-ownership checks; the restarted pool adopted the two live
+  games and relaunched the other eight.

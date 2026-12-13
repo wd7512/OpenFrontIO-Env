@@ -26,6 +26,13 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from typing import Any
 
+try:  # same directory when run as `python scripts/serve_dashboard.py`
+    from check_rules import load_run as _rules_load_run
+    from check_rules import report as _rules_report
+except ImportError:  # pragma: no cover - imported as a module elsewhere
+    _rules_load_run = None
+    _rules_report = None
+
 log = logging.getLogger(__name__)
 
 RUNS_DIR = Path("runs")
@@ -586,6 +593,16 @@ def me_or(status: dict[str, Any], key: str) -> Any:
     return (status.get("me") or {}).get(key, 0)
 
 
+def compute_rule_report(run_name: str) -> dict[str, Any] | None:
+    if _rules_load_run is None or _rules_report is None:
+        return None
+    try:
+        game = _rules_load_run(RUNS_DIR / run_name)
+    except Exception:  # a malformed run must not break the page
+        return None
+    return _rules_report(game) if game is not None else None
+
+
 def rules_panel(report: dict[str, Any] | None) -> str:
     if not report:
         return (
@@ -680,7 +697,7 @@ def run_page(run: dict[str, Any]) -> str:
 {f'<canvas id="map" width="1000" height="500"></canvas><script>{grid_setup}</script>' if grid_setup else '<p class="muted">No ownership map was captured for this run.</p>'}
 </section>
 {replay_section(run)}
-{rules_panel(run.get("rule_report"))}
+{rules_panel(run.get("rule_report") or compute_rule_report(run["name"]))}
 {actions_panel(run.get("actions", []))}
 <section class="panel">
 <h2>Checkpoints</h2>
