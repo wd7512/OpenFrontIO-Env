@@ -330,6 +330,7 @@ def discover(runs_dir: Path) -> list[dict[str, Any]]:
                 "latest_grid": grids[-1].name if grids else None,
                 "event_grid": event_grid,
                 "running": running,
+                "decisions": status.get("decisions") or len(checks) or 0,
                 "started": _started_at(run),
                 "ended": None if running else _ended_at(run),
                 "mtime": _run_mtime(run, running),
@@ -478,7 +479,8 @@ def run_card(run: dict[str, Any]) -> str:
     <a class="card" href="/run/{html.escape(run["name"])}"
        data-started="{run.get("started") or 0}"
        data-ended="{run.get("ended") or 0}"
-       data-tick="{status.get("tick") or 0}">
+       data-tick="{status.get("tick") or 0}"
+       data-empty="{1 if not run.get("decisions") and not status.get("winner") else 0}">
       <div class="card-head">
         <h2>{html.escape(run["name"])}</h2>{badge}
       </div>
@@ -962,7 +964,8 @@ function applyEmptyFilter() {
   let shown = 0;
   document.querySelectorAll('main.grid[data-block="done"] .card').forEach((card) => {
     const tick = Number(card.dataset.tick || 0);
-    const hide = on && tick === 0;
+    const empty = card.dataset.empty === '1';
+    const hide = on && (tick === 0 || empty);
     card.style.display = hide ? 'none' : '';
     if (!hide) shown += 1;
   });

@@ -335,6 +335,15 @@ class GameSession:
                     "tiles": human["tiles"],
                 },
                 "stall_decisions": self._stall_decisions,
+                # The constraint belongs in the most-read reply: the model
+                # attacks right after end_decision without re-reading the
+                # overview, so safe percent and neighbour strength must be
+                # visible here too.
+                "safe_attack_percent": self._safe_attack_percent(),
+                "strongest_neighbour_troops": round(self._strongest_neighbour_troops()),
+                "troop_fill_ratio": round(
+                    float(human["troops"]) / float(human.get("maxTroops") or 1), 3
+                ),
                 **self._economy_hint(),
             }
             if self._stall_decisions >= 5:
