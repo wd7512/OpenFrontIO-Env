@@ -190,3 +190,16 @@
   freed and the pool silently stopped launching. Fixed with zombie-aware
   reaping and pid-ownership checks; the restarted pool adopted the two live
   games and relaunched the other eight.
+
+## 2026-12-13 - 50/400 Hard diagnosis from rule reports
+All 50/400 runs fail the same way, earliest deaths worst:
+- R11 (reserve vs strongest neighbour): 21/26, 6/23, 17/34, 14/14, 22/23
+  attacks left fewer troops than the strongest bordering neighbour.
+- R1 (25% reserve): always fails; several 100% attacks at the decision
+  before a collapse.
+- Secondary: city built late (decision 12-15), 1 alliance break in three
+  runs, boats over 5% in the Australia run, stalls in Greenland.
+- Across all scored runs, R9 (calculated attack that pins the floor) is the
+  one rule that separates wins from losses (82% vs 39% pass); R1/R11 are
+  violated by everyone, so prose alone does not change them - only
+  tool-level feedback does. The pool is now pinned to this scenario.

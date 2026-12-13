@@ -72,6 +72,9 @@ SCENARIOS: list[dict[str, object]] = [
 ]
 
 
+ACTIVE_SCENARIOS = SCENARIOS
+
+
 def alive(pid: int | None) -> bool:
     """True only for a live (non-zombie) process we can still own."""
     if not pid:
@@ -141,7 +144,7 @@ def save_state(state: dict) -> None:
 def launch(slot: str, model: str, state: dict) -> tuple[int, str]:
     state["seed"] = int(state.get("seed", 0)) + 1
     seed = f"POOL{zlib.crc32(model.encode()) % 1000:03d}{state['seed']:04d}"
-    scenario = SCENARIOS[(state["seed"] + len(slot)) % len(SCENARIOS)]
+    scenario = ACTIVE_SCENARIOS[(state["seed"] + len(slot)) % len(ACTIVE_SCENARIOS)]
     name = f"pool-{slot}-{int(time.time())}"
     argv = [
         sys.executable,
@@ -206,6 +209,11 @@ def main(argv: list[str] | None = None) -> int:
         default="2026-12-14T01:00:00Z",
         help="UTC ISO deadline (the pool stops itself then)",
     )
+    parser.add_argument(
+        "--pin-target",
+        action="store_true",
+        help="run only the World/Hard/50-nation/400-tribe scenario",
+    )
     parser.add_argument("--dry-run", action="store_true")
     args = parser.parse_args(argv)
     POOL.mkdir(parents=True, exist_ok=True)
@@ -217,6 +225,9 @@ def main(argv: list[str] | None = None) -> int:
             logging.StreamHandler(),
         ],
     )
+    global ACTIVE_SCENARIOS
+    if args.pin_target:
+        ACTIVE_SCENARIOS = [SCENARIOS[-1]]
     deadline = (
         datetime.strptime(args.until, "%Y-%m-%dT%H:%M:%SZ")
         .replace(tzinfo=timezone.utc)
