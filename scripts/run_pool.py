@@ -75,6 +75,7 @@ SCENARIOS: list[dict[str, object]] = [
 ACTIVE_SCENARIOS = SCENARIOS
 SPAWNS: list[str] = [""]
 COMPACT_BUFFER: int | None = None
+SIMPLE_SLOTS = 0
 
 
 def alive(pid: int | None) -> bool:
@@ -161,7 +162,12 @@ def save_state(state: dict) -> None:
 def launch(slot: str, model: str, state: dict) -> tuple[int, str]:
     state["seed"] = int(state.get("seed", 0)) + 1
     seed = f"POOL{zlib.crc32(model.encode()) % 1000:03d}{state['seed']:04d}"
-    scenario = ACTIVE_SCENARIOS[(state["seed"] + len(slot)) % len(ACTIVE_SCENARIOS)]
+    slot_index = int(slot.rsplit("-", 1)[-1])
+    if SIMPLE_SLOTS and slot_index <= SIMPLE_SLOTS:
+        # Adherence probes: simple environments, same model as the long games.
+        scenario = SCENARIOS[(state["seed"] + slot_index) % 3]
+    else:
+        scenario = ACTIVE_SCENARIOS[(state["seed"] + len(slot)) % len(ACTIVE_SCENARIOS)]
     spawn = SPAWNS[(state["seed"] + len(slot)) % len(SPAWNS)]
     name = f"pool-{slot}-{int(time.time())}"
     argv = [
@@ -250,6 +256,12 @@ def main(argv: list[str] | None = None) -> int:
         help="pass an early-compaction buffer to every launched game",
     )
     parser.add_argument(
+        "--simple-slots",
+        type=int,
+        default=0,
+        help="first N slots run simple adherence scenarios instead of the target",
+    )
+    parser.add_argument(
         "--target-tribes",
         type=int,
         default=None,
@@ -271,8 +283,9 @@ def main(argv: list[str] | None = None) -> int:
             logging.StreamHandler(),
         ],
     )
-    global ACTIVE_SCENARIOS, SPAWNS, COMPACT_BUFFER
+    global ACTIVE_SCENARIOS, SPAWNS, COMPACT_BUFFER, SIMPLE_SLOTS
     COMPACT_BUFFER = args.compact_buffer
+    SIMPLE_SLOTS = args.simple_slots
     if args.spawn:
         SPAWNS = args.spawn
     if args.target_tribes is not None:
