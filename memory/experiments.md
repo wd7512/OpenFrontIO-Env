@@ -119,3 +119,9 @@
 - First run with the charter: plains 1v1 Medium (seed PLAINM3) **won**,
   winner Agent, 9,021 tiles, 12 decisions. Matched with the earlier Medium
   win (2/2 for the current memory generation).
+
+## 2026-12-13 - World 20 Medium A/B
+- Attempt 1 (seed WORLD20M): peak ~195k tiles, eliminated at decision 259.
+- Attempt 2 (same seed, + alive field, + endgame-plan memory): 74,802 tiles
+  at decision 195, not eliminated, no winner. Different sample; survival
+  improved but the tile count at the same stage does not (variance dominates).

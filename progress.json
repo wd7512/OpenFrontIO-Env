@@ -62,9 +62,9 @@
    "difficulty": "medium",
    "nations": 20,
    "tribes": 0,
-   "status": "pending",
-   "evidence": null,
-   "note": ""
+   "status": "active",
+   "evidence": "runs/cli-world-20-medium-r2",
+   "note": "attempt 1 eliminated at decision 259 after peaking ~195k; A/B r2 reached 74.8k tiles at decision 195 and was still alive"
   },
   {
    "id": "world-30-100-hard",
