@@ -115,6 +115,21 @@ def run_name_of(pid: int | None) -> str | None:
     return out.split(marker, 1)[1].split()[0]
 
 
+def live_run_names() -> set[str]:
+    """Distinct run names with a live launcher process right now."""
+    try:
+        out = subprocess.run(
+            ["ps", "-Ao", "command"], capture_output=True, text=True, timeout=10
+        ).stdout
+    except (OSError, subprocess.SubprocessError):
+        return set()
+    names = set()
+    for line in out.splitlines():
+        if "launch_player.py" in line and "--name " in line:
+            names.add(line.split("--name ", 1)[1].split()[0])
+    return names
+
+
 def owns(pid: int | None, name: str | None) -> bool:
     """Whether pid really is the launcher for this slot (guards pid reuse)."""
     if not pid or not name:
@@ -212,6 +227,12 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--hy4-model", default="opencode-go/hy4-flash")
     parser.add_argument("--interval", type=float, default=30.0)
     parser.add_argument(
+        "--cap",
+        type=int,
+        default=10,
+        help="total games (this pool + external launchers like local models)",
+    )
+    parser.add_argument(
         "--until",
         default="2026-12-14T01:00:00Z",
         help="UTC ISO deadline (the pool stops itself then)",
@@ -298,13 +319,17 @@ def main(argv: list[str] | None = None) -> int:
     signal.signal(signal.SIGINT, stop)
     LOG.info("pool up: %s slots, deadline %s", len(wanted), args.until)
     while not stopping and time.time() < deadline:
+        names = live_run_names()
         for slot, model in wanted.items():
             entry = slots.setdefault(slot, {"pid": None, "launched": 0, "next": 0})
             if alive(entry.get("pid")):
                 continue
             if time.time() < float(entry.get("next") or 0):
                 continue
+            if args.cap and len(names) >= args.cap:
+                break  # total games (including external ones) at the cap
             pid, name = launch(slot, model, state)
+            names.add(name)
             entry.update(
                 {
                     "pid": pid,
