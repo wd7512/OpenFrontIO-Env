@@ -88,10 +88,44 @@ def discover(runs_dir: Path) -> list[dict[str, Any]]:
     if not runs_dir.is_dir():
         return runs
     for run in sorted(runs_dir.iterdir()):
-        if not run.is_dir() or not (run / "meta.json").is_file():
+        if not run.is_dir():
             continue
         meta = _read_json(run / "meta.json")
         status = _read_json(run / "status.json")
+        result = _read_json(run / "live_result.json")
+        if not meta and not result:
+            continue
+        if not meta and result:
+            # CLI-launched player run: no daemon, so derive the card from
+            # the launch summary instead.
+            scenario = result.get("scenario") or {}
+            summary = result.get("summary") or {}
+            decisions = summary.get("decisions") or []
+            final = summary.get("final_human") or {}
+            meta = {
+                "map": scenario.get("map"),
+                "difficulty": scenario.get("difficulty"),
+                "nations": scenario.get("nations"),
+                "tribes": scenario.get("tribes"),
+                "game_id": scenario.get("game_id"),
+                "spawn": scenario.get("spawn"),
+                "model": result.get("model"),
+                "kind": "cli",
+            }
+            winner = summary.get("winner")
+            status = {
+                "tick": summary.get("tick"),
+                "winner": winner,
+                "human": final,
+                "me": {
+                    "tiles": final.get("tiles", 0),
+                    "troops": final.get("troops", 0),
+                },
+                "decisions": len(decisions),
+                "returncode": result.get("returncode"),
+                "timed_out": result.get("timed_out"),
+                "duration_s": result.get("duration_s"),
+            }
         checks = _checkpoints(run)
         grids = (
             sorted((run / "grids").glob("grid-*.json"))
@@ -184,6 +218,7 @@ def run_card(run: dict[str, Any]) -> str:
         <span>{_fmt(meta.get("tribes", 0))} tribes</span>
         <span>seed {html.escape(str(meta.get("game_id") or "-"))}</span>
         <span>spawn {html.escape(str(meta.get("spawn")))}</span>
+        {f"<span>{html.escape(str(meta.get('model')))}</span>" if meta.get("model") else ""}
       </div>
       <div class="stats">
         <div><b>{_fmt(me.get("tiles", 0))}</b><small>tiles</small></div>

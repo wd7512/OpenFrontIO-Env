@@ -128,6 +128,11 @@ def main(argv: list[str] | None = None) -> int:
     )
     parser.add_argument("--opencode-bin", default="opencode")
     parser.add_argument(
+        "--standalone",
+        action="store_true",
+        help="run a private OpenCode server instead of the shared service",
+    )
+    parser.add_argument(
         "--auth",
         choices=("host", "isolated"),
         default="host",
@@ -173,6 +178,9 @@ def main(argv: list[str] | None = None) -> int:
     config["permission"] = dict(restricted)
     for agent in config.get("agent", {}).values():
         agent["permission"] = dict(restricted)
+    if "mcp" in config:
+        # OpenCode v2 nests server definitions under mcp.servers.
+        config["mcp"] = {"servers": config["mcp"]}
     temp_root = Path(tempfile.mkdtemp(prefix="openfront-player-"))
     run = prepare_run(temp_root / "agent", config)
     seed_models_cache(run, Path.home() / ".cache" / "opencode" / "models.json")
@@ -200,8 +208,9 @@ def main(argv: list[str] | None = None) -> int:
         "--auto",
         prompt,
     ]
-    if args.auth == "isolated":
-        # A private server avoids the shared background service port.
+    if args.auth == "isolated" or args.standalone:
+        # A private server avoids the shared background service and reads
+        # the generated config at startup.
         argv_run.insert(2, "--standalone")
     log.info(
         "launching %s on %s (%s/%s/%s)",
