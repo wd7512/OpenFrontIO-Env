@@ -56,3 +56,14 @@
 ## 2026-12-13 - plains 1v1 Hard, second win (DeepSeek v4.1 Flash)
 - 13 decisions, winner "Agent", 8,944 tiles. Hard 1v1 is now 2/2 with the
   current memory + MCP tools; still a small sample.
+
+## 2026-12-13 - World 10 nations Easy: 60.7% of land at the decision cap
+- CLI+MCP DeepSeek v4.1 Flash, seed WORLD10E. 250 decisions (tick 12,503):
+  **395,634 tiles / 651,569 land = 60.7%**, 8.16M troops, no winner.
+  It ran out of decision budget, not ability - the run was capped at 250.
+- Context: prompt tokens 7k at the start, 63k early mean, 569k late mean,
+  631k max. The model kept playing coherently at 600k+ tokens (no error or
+  retry), but the cap ended the game before 80%.
+- Rerun with a 400-decision cap on the same seed to test whether it converts.
+- Tool mix: 250 end_decision, 97 land attacks, 52 boat attacks, 48 overviews,
+  17 calculate_attack, 8 notes, 6 grids, 5 builds, 3 upgrades.

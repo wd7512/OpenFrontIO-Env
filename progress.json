@@ -51,9 +51,9 @@
    "difficulty": "easy",
    "nations": 10,
    "tribes": 0,
-   "status": "pending",
-   "evidence": null,
-   "note": ""
+   "status": "active",
+   "evidence": "runs/cli-world-10-easy",
+   "note": "250-decision cap hit at tick 12,503 with 395,634 tiles (60.7% of land) and 8.16M troops; no winner yet. Rerun with 400-decision cap launched (same seed WORLD10E)."
   },
   {
    "id": "world-20-medium",
