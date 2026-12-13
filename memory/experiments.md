@@ -25,3 +25,14 @@
   World/Hard/50/400 game, so simulation speed is not the bottleneck.
 - The 400 tribes are gone by ~tick 2000; nations snowball and the strongest
   nation reached ~70k tiles by tick 5000 in one probe.
+
+## 2026-12-13 - memory A/B on plains 1v1 Medium (DeepSeek v4.1 Flash)
+- v1 memory (long playbook only): lost at tick 503 after expanding at 75%
+  five decisions in a row (peak 5,196 tiles, then 0 troops).
+- v2 memory (+6 short STOP rules at the top + calculate_attack tool):
+  **won at tick 353**, 8,426 tiles, 7 decisions. The player expanded at
+  30%, checked `calculate_attack` for the nation, then attacked at 90%
+  when it pinned the loss floor.
+- Same model, same seed. Supports the harness thesis: concise imperative
+  rules + deterministic calculators change behavior more than a long
+  passive playbook.

@@ -9,7 +9,7 @@
    "tribes": 0,
    "status": "done",
    "evidence": "runs/plains-1v1-easy",
-   "note": "Muse Ember 1.1 Free, 13 decisions, win at tick 653"
+   "note": "won twice: Muse Ember subagent (13 decisions, tick 653) and CLI+MCP DeepSeek v4.1 Flash (8 decisions, tick 403)"
   },
   {
    "id": "plains-1v1-medium",
@@ -18,9 +18,9 @@
    "difficulty": "medium",
    "nations": 1,
    "tribes": 0,
-   "status": "pending",
-   "evidence": null,
-   "note": ""
+   "status": "done",
+   "evidence": "runs/cli-plains-1v1-medium-r2",
+   "note": "A/B: v1 memory lost at tick 503; v2 stop-rules memory won at tick 353 (same model, same seed)"
   },
   {
    "id": "plains-1v1-hard",
