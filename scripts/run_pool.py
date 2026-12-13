@@ -1,0 +1,216 @@
+"""Keep a fixed pool of player games running (default 5 Muse + 5 Hy4 Flash).
+
+A supervisor, not a player: it launches ``scripts/launch_player.py`` in
+fresh slots when they are free and leaves every decision to the LLM inside
+each game. Slot state lives in ``runs/pool/state.json`` so a supervisor
+restart does not duplicate games, and a slot that failed fast (rate limit,
+provider error) backs off instead of churning.
+
+    uv run python scripts/run_pool.py --muse 5 --hy4 5
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import logging
+import os
+import signal
+import subprocess
+import sys
+import time
+from pathlib import Path
+
+LOG = logging.getLogger("run_pool")
+ROOT = Path(__file__).resolve().parent.parent
+POOL = ROOT / "runs" / "pool"
+MEMORY = ["--memory", "memory/rules.md", "--memory", "memory/mechanics.md"]
+
+SCENARIOS: list[dict[str, object]] = [
+    {
+        "map": "plains",
+        "nations": 1,
+        "tribes": 0,
+        "difficulty": "hard",
+        "max_decisions": 80,
+        "timeout": 1800,
+    },
+    {
+        "map": "britannia",
+        "nations": 5,
+        "tribes": 0,
+        "difficulty": "hard",
+        "max_decisions": 120,
+        "timeout": 2400,
+    },
+    {
+        "map": "world",
+        "nations": 10,
+        "tribes": 0,
+        "difficulty": "easy",
+        "max_decisions": 400,
+        "timeout": 9000,
+    },
+    {
+        "map": "world",
+        "nations": 20,
+        "tribes": 0,
+        "difficulty": "medium",
+        "max_decisions": 400,
+        "timeout": 9000,
+    },
+    {
+        "map": "world",
+        "nations": 50,
+        "tribes": 400,
+        "difficulty": "hard",
+        "max_decisions": 400,
+        "timeout": 10800,
+    },
+]
+
+
+def alive(pid: int | None) -> bool:
+    if not pid:
+        return False
+    try:
+        os.kill(pid, 0)
+        return True
+    except OSError:
+        return False
+
+
+def load_state() -> dict:
+    try:
+        return json.loads((POOL / "state.json").read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {"slots": {}, "seed": 0}
+
+
+def save_state(state: dict) -> None:
+    POOL.mkdir(parents=True, exist_ok=True)
+    (POOL / "state.json").write_text(json.dumps(state, indent=1), encoding="utf-8")
+
+
+def launch(slot: str, model: str, state: dict) -> int:
+    state["seed"] = int(state.get("seed", 0)) + 1
+    seed = f"POOL{abs(hash(model)) % 1000:03d}{state['seed']:04d}"
+    scenario = SCENARIOS[(state["seed"] + len(slot)) % len(SCENARIOS)]
+    name = f"pool-{slot}-{int(time.time())}"
+    argv = [
+        sys.executable,
+        str(ROOT / "scripts" / "launch_player.py"),
+        "--name",
+        name,
+        "--map",
+        str(scenario["map"]),
+        "--nations",
+        str(scenario["nations"]),
+        "--tribes",
+        str(scenario["tribes"]),
+        "--difficulty",
+        str(scenario["difficulty"]),
+        "--max-decisions",
+        str(scenario["max_decisions"]),
+        "--timeout",
+        str(scenario["timeout"]),
+        "--game-id",
+        seed,
+        "--model",
+        model,
+        "--standalone",
+        *MEMORY,
+    ]
+    POOL.mkdir(parents=True, exist_ok=True)
+    log_file = POOL / f"{name}.log"
+    handle = log_file.open("ab")
+    process = subprocess.Popen(  # noqa: S603 - fixed argv, no shell
+        argv,
+        cwd=str(ROOT),
+        stdout=handle,
+        stderr=subprocess.STDOUT,
+        start_new_session=True,
+    )
+    LOG.info(
+        "launched %s model=%s scenario=%s/%s/%s pid=%s",
+        name,
+        model,
+        scenario["map"],
+        scenario["nations"],
+        scenario["difficulty"],
+        process.pid,
+    )
+    return process.pid
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--muse", type=int, default=5)
+    parser.add_argument("--hy4", type=int, default=5)
+    parser.add_argument("--muse-model", default="opencode-go/muse-ember-1.1-free")
+    parser.add_argument("--hy4-model", default="opencode-go/hy4-flash")
+    parser.add_argument("--interval", type=float, default=30.0)
+    parser.add_argument(
+        "--until",
+        default="2026-12-14T01:00:00Z",
+        help="UTC ISO deadline (the pool stops itself then)",
+    )
+    parser.add_argument("--dry-run", action="store_true")
+    args = parser.parse_args(argv)
+    logging.basicConfig(
+        level=logging.INFO,
+        format="%(asctime)s %(levelname)s %(message)s",
+        handlers=[
+            logging.FileHandler(POOL / "supervisor.log")
+            if POOL.mkdir(parents=True, exist_ok=True) is None
+            else logging.NullHandler(),
+            logging.StreamHandler(),
+        ],
+    )
+    deadline = time.mktime(time.strptime(args.until, "%Y-%m-%dT%H:%M:%SZ")) - time.timezone
+    wanted: dict[str, str] = {}
+    for index in range(args.muse):
+        wanted[f"muse-{index + 1}"] = args.muse_model
+    for index in range(args.hy4):
+        wanted[f"hy4-{index + 1}"] = args.hy4_model
+    if args.dry_run:
+        print(json.dumps(wanted, indent=1))
+        return 0
+    state = load_state()
+    slots: dict[str, dict] = state.setdefault("slots", {})
+    stopping = False
+
+    def stop(_signum: int, _frame: object) -> None:
+        nonlocal stopping
+        stopping = True
+
+    signal.signal(signal.SIGTERM, stop)
+    signal.signal(signal.SIGINT, stop)
+    LOG.info("pool up: %s slots, deadline %s", len(wanted), args.until)
+    while not stopping and time.time() < deadline:
+        for slot, model in wanted.items():
+            entry = slots.setdefault(slot, {"pid": None, "launched": 0, "next": 0})
+            if alive(entry.get("pid")):
+                continue
+            if time.time() < float(entry.get("next") or 0):
+                continue
+            pid = launch(slot, model, state)
+            entry.update({"pid": pid, "model": model, "launched": time.time()})
+            save_state(state)
+        # Reap finished slots: a fast failure backs off, a long game relaunches.
+        for slot, entry in slots.items():
+            if entry.get("pid") and not alive(entry["pid"]):
+                elapsed = time.time() - float(entry.get("launched") or 0)
+                entry["pid"] = None
+                entry["next"] = time.time() + (600 if elapsed < 180 else 0)
+                LOG.info("slot %s finished after %.0fs; next at %s", slot, elapsed,
+                         time.strftime("%H:%M:%S", time.localtime(entry["next"])))
+                save_state(state)
+        time.sleep(args.interval)
+    LOG.info("pool stopping (deadline or signal)")
+    save_state(state)
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

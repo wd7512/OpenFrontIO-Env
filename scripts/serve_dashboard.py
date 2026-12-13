@@ -649,17 +649,19 @@ def run_page(run: dict[str, Any]) -> str:
         for c in checks[-40:][::-1]
     )
     meta = run["meta"]
+    state, state_label = run_state(run)
+    watch = '<a class="button" href="#live">spectate</a>' if state == "live" else ""
     return f"""<!doctype html>
 <html><head><meta charset="utf-8"><title>{html.escape(run["name"])}</title>
 <meta http-equiv="refresh" content="20">
 <style>{CSS}</style></head>
 <body>
 <header><p><a href="/">← all runs</a></p>
-<h1>{html.escape(run["name"])} <span class="badge {run_state(run)[0]}">{html.escape(run_state(run)[1])}</span></h1>
+<h1>{html.escape(run["name"])} <span class="badge {state}">{html.escape(state_label)}</span></h1>
 <p class="sub">{html.escape(json.dumps(meta))}</p></header>
 <main>
-<section class="panel">
-<h2>Current</h2>
+<section class="panel" id="live">
+<h2>Current {watch}</h2>
 <div class="stats big">
 <div><b>{_fmt(me.get("tiles", 0))}</b><small>tiles</small></div>
 <div><b>{_fmt(me.get("troops", 0))}</b><small>troops</small></div>

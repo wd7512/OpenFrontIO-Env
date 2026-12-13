@@ -177,7 +177,10 @@ def main(argv: list[str] | None = None) -> int:
         name="game",
         command=(python_bin, str(wrapper)),
         cwd=str(REPO_ROOT),
-        environment={"OPENFRONT_RECORD_DIR": str(out.resolve())},
+        environment={
+            "OPENFRONT_RECORD_DIR": str(out.resolve()),
+            "OPENFRONT_RUN_DIR": str(out.resolve()),
+        },
     )
     config = build_config(
         model=args.model,

@@ -13,13 +13,16 @@ from __future__ import annotations
 import asyncio
 import json
 import logging
+import os
 from contextlib import asynccontextmanager
+from pathlib import Path
 from typing import Any, AsyncIterator
 
 from mcp.server.fastmcp import Context, FastMCP, Image
 from pydantic import StrictInt
 
 from openfrontbench import pins as _pins
+from openfrontbench.observation import compact
 from openfrontbench.session import (
     MAX_TOOL_NATIONS,
     MAX_TOOL_TRIBES,
@@ -191,7 +194,59 @@ async def get_notes(ctx: Context) -> str:
 async def end_decision(ctx: Context, decision: StrictInt | str | None = None) -> str:
     """Advance exactly 50 sim ticks for one decision and return a compact human snapshot (troops, gold, tiles, spawn phase, winner). Pass the next expected decision integer when you know it (stale values are rejected); omit it to just advance."""
     expected = _coerce_int(decision, "decision")
-    return json.dumps(await asyncio.to_thread(_session_of(ctx).end_decision, expected))
+    session = _session_of(ctx)
+    reply = await asyncio.to_thread(session.end_decision, expected)
+    await asyncio.to_thread(_capture_run_artifacts, session, reply)
+    return json.dumps(reply)
+
+
+def _capture_run_artifacts(session: GameSession, reply: dict[str, Any]) -> None:
+    """Write live checkpoints/grids for the dashboard when configured.
+
+    ``OPENFRONT_RUN_DIR`` is set by the CLI launcher. Failures are swallowed:
+    observing the run must never break the game.
+    """
+    value = os.environ.get("OPENFRONT_RUN_DIR", "")
+    if not value:
+        return
+    try:
+        run_dir = Path(value)
+        run_dir.mkdir(parents=True, exist_ok=True)
+        human = reply.get("human") or {}
+        row = {
+            "decision": reply.get("decision"),
+            "tick": reply.get("tick"),
+            "tiles": human.get("tiles"),
+            "troops": human.get("troops"),
+            "max": human.get("max_troops"),
+            "gold": human.get("gold"),
+            "incoming": None,
+            "outgoing": None,
+            "nations_alive": None,
+            "tribes_alive": None,
+            "alliances": None,
+            "winner": reply.get("winner"),
+        }
+        with (run_dir / "checkpoints.jsonl").open("a", encoding="utf-8") as handle:
+            handle.write(json.dumps(row) + "\n")
+        (run_dir / "status.json").write_text(
+            json.dumps(compact(session), indent=1), encoding="utf-8"
+        )
+        every = int(os.environ.get("OPENFRONT_GRID_EVERY", "20"))
+        decision = int(reply.get("decision") or 0)
+        if every > 0 and decision % every == 0:
+            grid = session.grid(step=int(os.environ.get("OPENFRONT_GRID_STEP", "8")))
+            grids = run_dir / "grids"
+            grids.mkdir(exist_ok=True)
+            (grids / f"grid-{decision:05d}.json").write_text(
+                json.dumps(grid), encoding="utf-8"
+            )
+            keep = sorted(grids.glob("grid-*.json"))[-40:]
+            for stale in grids.glob("grid-*.json"):
+                if stale not in keep:
+                    stale.unlink()
+    except Exception as exc:  # observation is best-effort, never fatal
+        log.debug("run artifact capture skipped: %s", exc)
 
 
 @mcp.tool()
