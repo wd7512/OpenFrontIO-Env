@@ -1059,6 +1059,7 @@ class GameSession:
                 "troops": human["troops"],
                 "max_troops": human.get("maxTroops"),
                 "alive": human.get("alive", True),
+                "neutral_border": human.get("neutralBorder", False),
                 "gold": human["gold"],
                 "tiles": human["tiles"],
                 "spawn": human["spawnTile"],

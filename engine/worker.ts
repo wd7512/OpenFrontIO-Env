@@ -276,6 +276,7 @@ interface Snapshot {
     troops: number;
     maxTroops: number;
     alive: boolean;
+    neutralBorder: boolean;
     gold: string;
     tiles: number;
     spawnTile: { x: number; y: number } | null;
@@ -2046,6 +2047,15 @@ class EngineSession {
         troops: player.troops(),
         maxTroops: game.config().maxTroops(player),
         alive: player.isAlive(),
+        // Is there any adjacent unowned land left? An expand order with no
+        // neutral border is silently wasted, which the agent cannot see.
+        neutralBorder: Array.from(player.borderTiles()).some((tile) =>
+          game
+            .neighbors(tile)
+            .some(
+              (n) => game.isLand(n) && game.owner(n) === game.terraNullius(),
+            ),
+        ),
         gold: player.gold().toString(),
         tiles: player.numTilesOwned(),
         spawnTile:

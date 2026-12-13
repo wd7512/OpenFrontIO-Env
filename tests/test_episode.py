@@ -257,6 +257,7 @@ def test_overview_is_controlled_human_state_not_engine_internals() -> None:
         "name": "Agent",
         "troops": START_TROOPS,
         "alive": True,
+        "neutral_border": True,
         "gold": "0",
         "tiles": 52,
         "spawn": {"x": 50, "y": 50},
