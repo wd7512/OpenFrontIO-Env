@@ -114,8 +114,10 @@ async def start_solo_game(
     nations: StrictInt | str = 52,
     difficulty: str = "easy",
     map: str = "europe",
+    spawn: str = "",
+    game_id: str = "",
 ) -> str:
-    """Start the default solo format: one human, 400 neutral tribes, 52 nations on Europe FFA (easy/medium/hard/impossible). map is a map name (europe, world, britannia, plains), never a size like "full" — map size is fixed per map."""
+    """Start the default solo format: one human, 400 neutral tribes, 52 nations on Europe FFA (easy/medium/hard/impossible). map is a map name (europe, world, britannia, plains), never a size like "full" — map size is fixed per map. spawn is an optional "x,y" land tile; game_id is an optional 1-32 char [A-Za-z0-9_-] world seed (same id + spawn replays the same world)."""
     tribe_count = _coerce_int(tribes, "tribes")
     if tribe_count is None or not 0 <= tribe_count <= MAX_TOOL_TRIBES:
         raise SessionError(
@@ -126,9 +128,24 @@ async def start_solo_game(
         raise SessionError(
             f"nations must be an integer in [0, {MAX_TOOL_NATIONS}] for a solo game"
         )
+    spawn_xy: tuple[int, int] | None = None
+    if spawn.strip():
+        try:
+            x_text, y_text = spawn.split(",")
+            spawn_xy = (int(x_text), int(y_text))
+        except ValueError as error:
+            raise SessionError(
+                f'spawn must be "x,y" integer tiles, got {spawn!r}'
+            ) from error
     return json.dumps(
         await asyncio.to_thread(
-            _session_of(ctx).start, nation_count, difficulty, map, tribe_count
+            _session_of(ctx).start,
+            nation_count,
+            difficulty,
+            map,
+            tribe_count,
+            spawn_xy,
+            game_id or None,
         )
     )
 

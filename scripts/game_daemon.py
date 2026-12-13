@@ -199,9 +199,7 @@ def calculate(game: GameSession, request: dict[str, Any]) -> dict[str, Any]:
         target = next(
             (n for n in full["nations"] if n["id"] == target_label),
             None,
-        ) or next(
-            (t for t in full["tribes_list"] if t["id"] == target_label), None
-        )
+        ) or next((t for t in full["tribes_list"] if t["id"] == target_label), None)
         if target is None:
             return {"kind": kind, "error": f"no live target {target_label!r}"}
         defender = float(target["troops"])
@@ -282,8 +280,9 @@ class Daemon:
             return
         self.grids_dir.mkdir(exist_ok=True)
         with self.game._lock:
-            assert self.game._engine is not None
-            data = self.game._engine.grid(step=self.args.grid_step)
+            engine = self.game._engine
+            assert engine is not None
+            data = engine.grid(step=self.args.grid_step)
         decision = len(self.plan)
         (self.grids_dir / f"grid-{decision:05d}.json").write_text(
             json.dumps(data), encoding="utf-8"
@@ -383,8 +382,9 @@ class Daemon:
         if cmd == "grid":
             step = int(request.get("step", 12))
             with self.game._lock:  # read-only snapshot access
-                assert self.game._snapshot is not None
-                grid = self.game._engine.grid(step=step)  # type: ignore[union-attr]
+                engine = self.game._engine
+                assert engine is not None
+                grid = engine.grid(step=step)
             return {"ok": True, "grid": grid}
         if cmd == "ops":
             results = []
@@ -398,9 +398,7 @@ class Daemon:
             return {"ok": True, "results": results}
         if cmd == "advance":
             if "batch" in request:
-                batch = [
-                    list(entry.get("ops", [])) for entry in request["batch"]
-                ]
+                batch = [list(entry.get("ops", [])) for entry in request["batch"]]
             else:
                 count = int(request.get("decisions", 1))
                 ops = list(request.get("ops", []))

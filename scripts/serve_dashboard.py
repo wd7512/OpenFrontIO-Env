@@ -16,6 +16,8 @@ import argparse
 import html
 import json
 import logging
+import os
+import shutil
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from typing import Any
@@ -44,7 +46,9 @@ def progress_section(items: list[dict[str, Any]]) -> str:
         mark = {"done": "✓", "active": "▶", "failed": "✗"}.get(status, "○")
         evidence = item.get("evidence") or ""
         note = item.get("note") or ""
-        detail = f'<span class="ev">{html.escape(str(evidence))}</span>' if evidence else ""
+        detail = (
+            f'<span class="ev">{html.escape(str(evidence))}</span>' if evidence else ""
+        )
         if note:
             detail += f' <span class="note">{html.escape(str(note))}</span>'
         rows.append(
@@ -55,7 +59,7 @@ def progress_section(items: list[dict[str, Any]]) -> str:
     return f"""
     <section class="progress">
       <h2>Curriculum <small>{done}/{len(items)} complete</small></h2>
-      <ol class="ladder">{''.join(rows)}</ol>
+      <ol class="ladder">{"".join(rows)}</ol>
     </section>"""
 
 
@@ -89,7 +93,24 @@ def discover(runs_dir: Path) -> list[dict[str, Any]]:
         meta = _read_json(run / "meta.json")
         status = _read_json(run / "status.json")
         checks = _checkpoints(run)
-        grids = sorted((run / "grids").glob("grid-*.json")) if (run / "grids").is_dir() else []
+        grids = (
+            sorted((run / "grids").glob("grid-*.json"))
+            if (run / "grids").is_dir()
+            else []
+        )
+        decisions, actions = 0, []
+        plan = run / "plan.jsonl"
+        if plan.is_file():
+            for line in plan.read_text(encoding="utf-8").splitlines():
+                if not line.strip():
+                    continue
+                decisions += 1
+                try:
+                    entry = json.loads(line)
+                except ValueError:
+                    continue
+                if entry.get("ops"):
+                    actions.append(entry)
         runs.append(
             {
                 "name": run.name,
@@ -100,20 +121,17 @@ def discover(runs_dir: Path) -> list[dict[str, Any]]:
                 "mtime": (run / "status.json").stat().st_mtime
                 if (run / "status.json").is_file()
                 else run.stat().st_mtime,
-                "plan_decisions": sum(
-                    1
-                    for line in (run / "plan.jsonl").read_text(encoding="utf-8").splitlines()
-                    if line.strip()
-                )
-                if (run / "plan.jsonl").is_file()
-                else 0,
+                "plan_decisions": decisions,
+                "actions": actions[-30:],
             }
         )
     runs.sort(key=lambda r: r["mtime"], reverse=True)
     return runs
 
 
-def sparkline(values: list[float], width: int = 220, height: int = 44, color: str = "#4ade80") -> str:
+def sparkline(
+    values: list[float], width: int = 220, height: int = 44, color: str = "#4ade80"
+) -> str:
     if len(values) < 2:
         return f'<svg width="{width}" height="{height}"></svg>'
     lo, hi = min(values), max(values)
@@ -148,35 +166,56 @@ def run_card(run: dict[str, Any]) -> str:
     tiles = [c.get("tiles", 0) for c in checks]
     winner = status.get("winner")
     badge = (
-        '<span class="badge win">WINNER</span>'
+        f'<span class="badge win">WIN · {html.escape(str(winner))}</span>'
         if winner
         else '<span class="badge live">live</span>'
     )
     spark = sparkline(tiles)
+    last = checks[-1] if checks else {}
     return f"""
-    <a class="card" href="/run/{html.escape(run['name'])}">
+    <a class="card" href="/run/{html.escape(run["name"])}">
       <div class="card-head">
-        <h2>{html.escape(run['name'])}</h2>{badge}
+        <h2>{html.escape(run["name"])}</h2>{badge}
       </div>
       <div class="chips">
-        <span>{html.escape(str(meta.get('map', '?')))}</span>
-        <span>{html.escape(str(meta.get('difficulty', '?')))}</span>
-        <span>{_fmt(meta.get('nations', 0))} nations</span>
-        <span>{_fmt(meta.get('tribes', 0))} tribes</span>
-        <span>seed {html.escape(str(meta.get('game_id') or '-'))}</span>
-        <span>spawn {html.escape(str(meta.get('spawn')))}</span>
+        <span>{html.escape(str(meta.get("map", "?")))}</span>
+        <span>{html.escape(str(meta.get("difficulty", "?")))}</span>
+        <span>{_fmt(meta.get("nations", 0))} nations</span>
+        <span>{_fmt(meta.get("tribes", 0))} tribes</span>
+        <span>seed {html.escape(str(meta.get("game_id") or "-"))}</span>
+        <span>spawn {html.escape(str(meta.get("spawn")))}</span>
       </div>
       <div class="stats">
-        <div><b>{_fmt(me.get('tiles', 0))}</b><small>tiles</small></div>
-        <div><b>{_fmt(me.get('troops', 0))}</b><small>troops</small></div>
-        <div><b>{_fmt(me.get('gold', 0))}</b><small>gold</small></div>
-        <div><b>{_fmt(status.get('tick', 0))}</b><small>tick</small></div>
-        <div><b>{_fmt(status.get('nations_alive', 0))}</b><small>nations</small></div>
-        <div><b>{_fmt(status.get('tribes_alive', 0))}</b><small>tribes</small></div>
+        <div><b>{_fmt(me.get("tiles", 0))}</b><small>tiles</small></div>
+        <div><b>{_fmt(me.get("troops", 0))}</b><small>troops</small></div>
+        <div><b>{_fmt(me.get("max", 0))}</b><small>max</small></div>
+        <div><b>{_fmt(me.get("gold", 0))}</b><small>gold</small></div>
+        <div><b>{_fmt(last.get("incoming", 0))}</b><small>incoming</small></div>
+        <div><b>{_fmt(last.get("alliances", 0))}</b><small>allies</small></div>
       </div>
       {spark}
-      <div class="foot">{run['plan_decisions']} decisions planned</div>
+      <div class="foot">tick {_fmt(status.get("tick", 0))} · {run["plan_decisions"]} decisions ·
+        {_fmt(status.get("nations_alive", 0))} nations · {_fmt(status.get("tribes_alive", 0))} tribes</div>
     </a>"""
+
+
+def resources_strip() -> str:
+    usage = shutil.disk_usage(".")
+    try:
+        load1, load5, _load15 = os.getloadavg()
+    except OSError:
+        load1 = load5 = 0.0
+    sockets = sorted(RUNS_DIR.glob("*/game.sock")) if RUNS_DIR.is_dir() else []
+    cards = "".join(
+        f'<span class="res"><b>{html.escape(s.parent.name)}</b> listening</span>'
+        for s in sockets
+    )
+    return f"""
+    <div class="resources">
+      <span class="res"><b>{usage.free / 1e9:.0f} GB</b> disk free</span>
+      <span class="res"><b>{load1:.2f} / {load5:.2f}</b> load 1m/5m</span>
+      {cards}
+    </div>"""
 
 
 def landing(runs: list[dict[str, Any]]) -> str:
@@ -188,13 +227,20 @@ def landing(runs: list[dict[str, Any]]) -> str:
 <style>{CSS}</style></head>
 <body>
 <header><h1>OpenFrontIO research runs</h1>
-<p class="sub">{len(runs)} run(s) · auto-refresh 20s · <a href="/api/runs">api</a></p></header>
+<p class="sub">{len(runs)} run(s) · auto-refresh 20s · <a href="/api/runs">api</a></p>
+{resources_strip()}</header>
 {ladder}
 <main class="grid">{cards}</main>
 </body></html>"""
 
 
-def chart(checks: list[dict[str, Any]], key: str, color: str, width: int = 760, height: int = 180) -> str:
+def chart(
+    checks: list[dict[str, Any]],
+    key: str,
+    color: str,
+    width: int = 760,
+    height: int = 180,
+) -> str:
     values = [float(c.get(key) or 0) for c in checks]
     if len(values) < 2:
         return "<p class='muted'>not enough checkpoints</p>"
@@ -211,6 +257,63 @@ def chart(checks: list[dict[str, Any]], key: str, color: str, width: int = 760, 
         f'<polyline fill="none" stroke="{color}" stroke-width="1.8" points="{points}"/>'
         "</svg>"
     )
+
+
+def obs_panels(status: dict[str, Any]) -> str:
+    if not status:
+        return ""
+    incoming = status.get("incoming", [])
+    nations = status.get("bordering_nations", [])
+    tribes = status.get("tribes_bordering", {})
+    requests = status.get("alliance_requests", {})
+    units = status.get("units", [])
+    boats = status.get("boat_targets", [])
+    rows = "".join(
+        f"<tr><td>{html.escape(str(n.get('name')))}</td><td>{n.get('id')}</td>"
+        f"<td>{_fmt(n.get('tiles'))}</td><td>{_fmt(n.get('troops'))}</td>"
+        f"<td>{_fmt(n.get('incoming'))}</td></tr>"
+        for n in nations
+    )
+    weakest = ", ".join(
+        f"{t.get('id')} ({_fmt(t.get('troops'))}/{_fmt(t.get('tiles'))})"
+        for t in tribes.get("weakest", [])
+    )
+    return f"""
+    <section class="panel">
+      <h2>Live observation</h2>
+      <div class="stats big">
+        <div><b>{_fmt(me_or(status, "max"))}</b><small>max troops</small></div>
+        <div><b>{_fmt(sum(i.get("troops", 0) for i in incoming))}</b><small>incoming</small></div>
+        <div><b>{len(status.get("alliances", []))}</b><small>allies</small></div>
+        <div><b>{len(status.get("outgoing", []))}</b><small>outgoing</small></div>
+        <div><b>{_fmt(status.get("tribes_alive", 0))}</b><small>tribes alive</small></div>
+      </div>
+      <p><b>Incoming:</b> {html.escape(", ".join(f"{i.get('from')} {_fmt(i.get('troops'))}" for i in incoming) or "none")}</p>
+      <p><b>Bordering tribes:</b> {tribes.get("count", 0)} · weakest {html.escape(weakest or "none")}</p>
+      <p><b>Alliance requests:</b> in {requests.get("incoming", [])} · out {requests.get("outgoing", [])}</p>
+      <p><b>Alliances:</b> {html.escape(", ".join(str(a.get("id")) + (f" (expires {a.get('expires_in')})" if a.get("expires_in") is not None else "") for a in status.get("alliances", [])) or "none")}</p>
+      <p><b>Units:</b> {html.escape(", ".join(f"{u.get('type')} L{u.get('level')}@{u.get('x')},{u.get('y')}" for u in units) or "none")}</p>
+      <p><b>Boat targets:</b> {html.escape(", ".join(f"{b.get('owner')}@{b.get('x')},{b.get('y')}" for b in boats) or "none")}</p>
+      <table><thead><tr><th>nation</th><th>id</th><th>tiles</th><th>troops</th><th>incoming</th></tr></thead>
+      <tbody>{rows}</tbody></table>
+    </section>"""
+
+
+def me_or(status: dict[str, Any], key: str) -> Any:
+    return (status.get("me") or {}).get(key, 0)
+
+
+def actions_panel(actions: list[dict[str, Any]]) -> str:
+    if not actions:
+        return ""
+    rows = "".join(
+        f"<tr><td>{a.get('decision')}</td><td>{html.escape(json.dumps(a.get('ops')))}</td></tr>"
+        for a in actions[::-1]
+    )
+    return f"""
+    <section class="panel"><h2>Action log (latest 30)</h2>
+    <table><thead><tr><th>dec</th><th>ops</th></tr></thead><tbody>{rows}</tbody></table>
+    </section>"""
 
 
 def run_page(run: dict[str, Any]) -> str:
@@ -231,31 +334,33 @@ def run_page(run: dict[str, Any]) -> str:
     )
     meta = run["meta"]
     return f"""<!doctype html>
-<html><head><meta charset="utf-8"><title>{html.escape(run['name'])}</title>
+<html><head><meta charset="utf-8"><title>{html.escape(run["name"])}</title>
 <meta http-equiv="refresh" content="20">
 <style>{CSS}</style></head>
 <body>
 <header><p><a href="/">← all runs</a></p>
-<h1>{html.escape(run['name'])} {'<span class="badge win">WINNER</span>' if winner else ''}</h1>
+<h1>{html.escape(run["name"])} {'<span class="badge win">WIN · ' + html.escape(str(winner)) + "</span>" if winner else ""}</h1>
 <p class="sub">{html.escape(json.dumps(meta))}</p></header>
 <main>
 <section class="panel">
 <h2>Current</h2>
 <div class="stats big">
-<div><b>{_fmt(me.get('tiles', 0))}</b><small>tiles</small></div>
-<div><b>{_fmt(me.get('troops', 0))}</b><small>troops</small></div>
-<div><b>{_fmt(me.get('gold', 0))}</b><small>gold</small></div>
-<div><b>{_fmt(status.get('tick', 0))}</b><small>tick</small></div>
-<div><b>{_fmt(status.get('nations_alive', 0))}</b><small>nations</small></div>
-<div><b>{_fmt(status.get('tribes_alive', 0))}</b><small>tribes</small></div>
+<div><b>{_fmt(me.get("tiles", 0))}</b><small>tiles</small></div>
+<div><b>{_fmt(me.get("troops", 0))}</b><small>troops</small></div>
+<div><b>{_fmt(me.get("max", 0))}</b><small>max</small></div>
+<div><b>{_fmt(me.get("gold", 0))}</b><small>gold</small></div>
+<div><b>{_fmt(status.get("tick", 0))}</b><small>tick</small></div>
+<div><b>{_fmt(status.get("nations_alive", 0))}</b><small>nations</small></div>
 </div>
-{chart(checks, 'tiles', '#4ade80')}
-{chart(checks, 'troops', '#60a5fa')}
+{chart(checks, "tiles", "#4ade80")}
+{chart(checks, "troops", "#60a5fa")}
 </section>
+{obs_panels(status)}
 <section class="panel">
 <h2>Map</h2>
 {f'<canvas id="map" width="1000" height="500"></canvas><script>const GRID_URL={json.dumps(grid_url)};</script>' if grid_url else '<p class="muted">no grid checkpoint yet</p>'}
 </section>
+{actions_panel(run.get("actions", []))}
 <section class="panel">
 <h2>Checkpoints</h2>
 <table><thead><tr><th>dec</th><th>tick</th><th>tiles</th><th>troops</th><th>gold</th><th>incoming</th><th>nations</th><th>tribes</th><th>winner</th></tr></thead>
@@ -339,6 +444,10 @@ th { color:#64748b; font-weight:600; }
 .chart { display:block; margin:8px 0; background:#0b1220; border-radius:8px; }
 canvas { width:100%; height:auto; border-radius:8px; background:#0b1220; }
 .foot { color:#64748b; font-size:11px; }
+.resources { display:flex; flex-wrap:wrap; gap:8px; margin:10px 0 0; }
+.res { background:#111a2e; border:1px solid #1e293b; border-radius:8px;
+       padding:4px 10px; font-size:12px; color:#94a3b8; }
+.res b { color:#e2e8f0; margin-right:4px; }
 .progress { background:#111a2e; border:1px solid #1e293b; border-radius:12px;
             padding:18px; margin:0 28px 8px; }
 .progress h2 small { color:#64748b; font-weight:400; }
@@ -358,7 +467,12 @@ class Handler(BaseHTTPRequestHandler):
     runs_dir = RUNS_DIR
     server_version = "OpenFrontDashboard/1.0"
 
-    def _send(self, body: str | bytes, status: int = 200, ctype: str = "text/html; charset=utf-8") -> None:
+    def _send(
+        self,
+        body: str | bytes,
+        status: int = 200,
+        ctype: str = "text/html; charset=utf-8",
+    ) -> None:
         data = body.encode("utf-8") if isinstance(body, str) else body
         self.send_response(status)
         self.send_header("Content-Type", ctype)
@@ -403,8 +517,8 @@ class Handler(BaseHTTPRequestHandler):
                     return
         self._send("<h1>not found</h1>", status=404)
 
-    def log_message(self, fmt: str, *args: object) -> None:
-        log.debug(fmt, *args)
+    def log_message(self, format: str, *args: object) -> None:
+        log.debug(format, *args)
 
 
 def main(argv: list[str] | None = None) -> int:

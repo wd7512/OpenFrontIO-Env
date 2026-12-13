@@ -7,9 +7,9 @@
    "difficulty": "easy",
    "nations": 1,
    "tribes": 0,
-   "status": "pending",
-   "evidence": null,
-   "note": ""
+   "status": "done",
+   "evidence": "runs/plains-1v1-easy",
+   "note": "Muse Ember 1.1 Free, 13 decisions, win at tick 653"
   },
   {
    "id": "plains-1v1-medium",

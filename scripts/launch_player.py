@@ -1,0 +1,256 @@
+"""Launch one pure-LLM OpenFront player through the OpenCode CLI + MCP.
+
+Unlike the subagent/daemon path, this is the real deployment shape: an
+OpenCode CLI session, configured with only the game MCP server, runs the
+chosen model (Muse Ember 1.1 Free by default) in an isolated directory. The
+LLM observes the game through MCP tools and makes every decision itself.
+
+    uv run python scripts/launch_player.py --name world-hard-50-400 \
+        --map world --nations 50 --tribes 400 --difficulty hard \
+        --max-decisions 400 --timeout 7200
+
+Artifacts (record.json tape, live events, summary) land in the output dir
+under runs/; the agent runtime lives in a temp dir outside the repository.
+Provider auth is reused from the host OpenCode data dir (never printed or
+copied into the repo).
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import logging
+import os
+import sys
+import tempfile
+import time
+from pathlib import Path
+
+from openfrontbench.live_smoke import _summarise_events
+from openfrontbench.opencode_launcher import (
+    McpServerSpec,
+    build_config,
+    build_isolated_env,
+    prepare_run,
+    run_bounded,
+    seed_models_cache,
+)
+from openfrontbench.paths import REPO_ROOT
+
+log = logging.getLogger("launch_player")
+
+DEFAULT_MODEL = "opencode-go/muse-ember-1.1-free"
+AGENT_NAME = "game"
+AGENT_PROMPT = (
+    "OpenFrontIO player. You act only through the game MCP tools; every "
+    "gameplay decision is yours. Observe, reason, order, advance."
+)
+
+
+def memory_block(paths: list[Path]) -> str:
+    chunks = []
+    for path in paths:
+        if path.is_file():
+            chunks.append(f"## {path.name}\n{path.read_text(encoding='utf-8').strip()}")
+    if not chunks:
+        return ""
+    return (
+        "\nPERSISTENT MEMORY from earlier games (general strategy - follow it "
+        "unless the board says otherwise):\n" + "\n\n".join(chunks)
+    )
+
+
+def build_prompt(args: argparse.Namespace) -> str:
+    spawn = f', spawn="{args.spawn}"' if args.spawn else ""
+    game_id = f', game_id="{args.game_id}"' if args.game_id else ""
+    memory = memory_block([Path(p) for p in args.memory])
+    return (
+        "You are the player in a live OpenFrontIO game. Use ONLY the game_* "
+        "MCP tools: do not read files, do not run shell commands, do not "
+        "search the web. Every gameplay decision is yours.\n\n"
+        f"Scenario: {args.difficulty} difficulty on the {args.map} map against "
+        f"{args.nations} nations and {args.tribes} tribes.\n"
+        "Start the game with exactly:\n"
+        f'game_start_solo_game(map="{args.map}", nations={args.nations}, '
+        f'tribes={args.tribes}, difficulty="{args.difficulty}"{spawn}{game_id})\n\n'
+        f"You may make at most {args.max_decisions} decisions (one decision = "
+        "50 ticks). That is a ceiling, not a target: keep playing until you "
+        "win or are eliminated.\n"
+        "- Read the overview before every decision; it lists your troops, "
+        "max troops, gold, bordering nations and tribes, boats and diplomacy.\n"
+        "- Use game_order_attack for expansion and war, game_order_build for "
+        "cities/posts, the alliance tools for diplomacy, and "
+        "game_end_decision to advance 50 ticks.\n"
+        "- Size attacks from observed troops: A >= 1.667*D pins the cheapest "
+        "loss regime (D = defender troops). Never leave troops idle while "
+        "there is neutral land or a beatable target.\n"
+        f"{memory}\n"
+        "When the game ends (winner set, or you are eliminated), call "
+        "game_close_game and finish with a short report: winner, final tick, "
+        "tiles, troops, decisions made, and what you learned."
+    )
+
+
+def copy_provider_auth(run) -> bool:
+    """Reuse host OpenCode provider auth inside the isolated run.
+
+    Returns whether auth was available. The file is copied, never logged,
+    and stays under the temp runtime dir (never the repository).
+    """
+    source = Path.home() / ".local" / "share" / "opencode" / "auth.json"
+    if not source.is_file():
+        return False
+    dest = run.xdg_data / "opencode" / "auth.json"
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    dest.write_bytes(source.read_bytes())
+    os.chmod(dest, 0o600)
+    return True
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--name", required=True)
+    parser.add_argument("--out", default=None)
+    parser.add_argument("--map", default="world")
+    parser.add_argument("--nations", type=int, default=50)
+    parser.add_argument("--tribes", type=int, default=400)
+    parser.add_argument("--difficulty", default="hard")
+    parser.add_argument("--spawn", default="")
+    parser.add_argument("--game-id", default="")
+    parser.add_argument("--model", default=DEFAULT_MODEL)
+    parser.add_argument("--max-decisions", type=int, default=300)
+    parser.add_argument("--timeout", type=float, default=3600.0)
+    parser.add_argument(
+        "--memory",
+        action="append",
+        default=[],
+        help="markdown memory file to put in the prompt (repeatable)",
+    )
+    parser.add_argument("--opencode-bin", default="opencode")
+    parser.add_argument(
+        "--auth",
+        choices=("host", "isolated"),
+        default="host",
+        help="host: reuse the running OpenCode service credentials; "
+        "isolated: copy auth.json into the sandbox",
+    )
+    args = parser.parse_args(argv)
+    logging.basicConfig(
+        level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s"
+    )
+
+    out = Path(args.out) if args.out else REPO_ROOT / "runs" / args.name
+    out.mkdir(parents=True, exist_ok=True)
+    python_bin = sys.executable
+    wrapper = REPO_ROOT / "src" / "openfrontbench" / "mcp_scrub_wrapper.py"
+    mcp = McpServerSpec(
+        name="game",
+        command=(python_bin, str(wrapper)),
+        cwd=str(REPO_ROOT),
+        environment={"OPENFRONT_RECORD_DIR": str(out.resolve())},
+    )
+    config = build_config(
+        model=args.model,
+        mcp=mcp,
+        agent_name=AGENT_NAME,
+        agent_prompt=AGENT_PROMPT,
+        provider=None,
+        key_env_var=None,
+    )
+    # v2 permission keys are per built-in tool: the wildcard alone does not
+    # take the shell/file tools away from the model.
+    restricted = {
+        "*": "deny",
+        "game_*": "allow",
+        "bash": "deny",
+        "read": "deny",
+        "edit": "deny",
+        "write": "deny",
+        "webfetch": "deny",
+        "websearch": "deny",
+        "task": "deny",
+    }
+    config["permission"] = dict(restricted)
+    for agent in config.get("agent", {}).values():
+        agent["permission"] = dict(restricted)
+    temp_root = Path(tempfile.mkdtemp(prefix="openfront-player-"))
+    run = prepare_run(temp_root / "agent", config)
+    seed_models_cache(run, Path.home() / ".cache" / "opencode" / "models.json")
+    if args.auth == "host":
+        # Reuse the credentials of the already-authenticated OpenCode
+        # service: keep the host HOME/XDG and only override the config.
+        env = dict(os.environ)
+        env["OPENCODE_CONFIG"] = str(run.config_file)
+    else:
+        if not copy_provider_auth(run):
+            raise SystemExit(
+                "no host OpenCode auth found; run `opencode auth login` first"
+            )
+        env = build_isolated_env(run=run)
+    env["OPENCODE_DISABLE_AUTOUPDATE"] = "true"
+    prompt = build_prompt(args)
+    (out / "player_prompt.md").write_text(prompt, encoding="utf-8")
+    argv_run = [
+        args.opencode_bin,
+        "run",
+        "--format",
+        "json",
+        "--model",
+        args.model,
+        "--auto",
+        prompt,
+    ]
+    if args.auth == "isolated":
+        # A private server avoids the shared background service port.
+        argv_run.insert(2, "--standalone")
+    log.info(
+        "launching %s on %s (%s/%s/%s)",
+        args.model,
+        args.map,
+        args.nations,
+        args.tribes,
+        args.difficulty,
+    )
+    t0 = time.monotonic()
+    result = run_bounded(
+        argv_run,
+        env=env,
+        cwd=run.work_dir,
+        timeout_s=args.timeout,
+        events_path=out / "live_events.jsonl",
+    )
+    summary = _summarise_events(result.stdout)
+    payload = {
+        "model": args.model,
+        "scenario": {
+            "map": args.map,
+            "nations": args.nations,
+            "tribes": args.tribes,
+            "difficulty": args.difficulty,
+            "spawn": args.spawn or None,
+            "game_id": args.game_id or None,
+        },
+        "max_decisions": args.max_decisions,
+        "duration_s": round(time.monotonic() - t0, 1),
+        "returncode": result.returncode,
+        "timed_out": result.timed_out,
+        "summary": summary,
+        "runtime_dir": str(run.root),
+    }
+    (out / "live_result.json").write_text(
+        json.dumps(payload, indent=1), encoding="utf-8"
+    )
+    log.info(
+        "done rc=%s timed_out=%s decisions=%s",
+        result.returncode,
+        result.timed_out,
+        len(summary.get("decisions", [])),
+    )
+    print(
+        json.dumps({k: payload[k] for k in ("returncode", "timed_out", "duration_s")})
+    )
+    return 0 if result.returncode == 0 else 1
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
