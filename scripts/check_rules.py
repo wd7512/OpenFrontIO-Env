@@ -313,14 +313,17 @@ def evaluate(run: Run) -> list[dict[str, Any]]:
         add(
             "R6",
             "PASS" if city is not None and city <= 10 else "FAIL",
-            f"city at decision {city} (port N/A on plains)",
+            f"{'city at decision ' + str(city) if city is not None else 'no city built'}"
+            " (port N/A on plains)",
         )
     else:
         ok = city is not None and port is not None and city <= 20 and port <= 20
         add(
             "R6",
             "PASS" if ok else "FAIL",
-            f"city at {city}, port at {port} (within 20 decisions)",
+            f"city at {city if city is not None else 'never'}, "
+            f"port at {port if port is not None else 'never'} "
+            "(within 20 decisions)",
         )
 
     # R7 stalls

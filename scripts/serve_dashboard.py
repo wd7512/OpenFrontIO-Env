@@ -256,6 +256,11 @@ def discover(runs_dir: Path) -> list[dict[str, Any]]:
             event_checks, event_grid = event_artifacts(run)
             if not checks:
                 checks = event_checks
+        if not status.get("tick"):
+            if checks:
+                status["tick"] = checks[-1].get("tick")
+            elif record.get("ticks"):
+                status["tick"] = record["ticks"]
         if running:
             last = checks[-1] if checks else {}
             meta.setdefault("kind", "cli")
@@ -331,6 +336,8 @@ def sparkline(
 
 
 def _fmt(value: Any) -> str:
+    if value is None:
+        return "-"
     if isinstance(value, (int, float)):
         if abs(value) >= 1_000_000:
             return f"{value / 1_000_000:.2f}M"
@@ -442,7 +449,6 @@ def run_card(run: dict[str, Any]) -> str:
     state, label = run_state(run)
     badge = f'<span class="badge {state}">{html.escape(label)}</span>'
     spark = sparkline(tiles)
-    last = checks[-1] if checks else {}
     return f"""
     <a class="card" href="/run/{html.escape(run["name"])}"
        data-started="{run.get("started") or 0}"
@@ -463,14 +469,9 @@ def run_card(run: dict[str, Any]) -> str:
       <div class="stats">
         <div><b>{_fmt(me.get("tiles", 0))}</b><small>tiles</small></div>
         <div><b>{_fmt(me.get("troops", 0))}</b><small>troops</small></div>
-        <div><b>{_fmt(me.get("max", 0))}</b><small>max</small></div>
-        <div><b>{_fmt(me.get("gold", 0))}</b><small>gold</small></div>
-        <div><b>{_fmt(last.get("incoming", 0))}</b><small>incoming</small></div>
-        <div><b>{_fmt(last.get("alliances", 0))}</b><small>allies</small></div>
       </div>
       {spark}
-      <div class="foot">tick {_fmt(status.get("tick", 0))} · {run["plan_decisions"]} decisions ·
-        {_fmt(status.get("nations_alive", 0))} nations · {_fmt(status.get("tribes_alive", 0))} tribes</div>
+      <div class="foot">tick {_fmt(status.get("tick", 0))} · {run["plan_decisions"]} decisions</div>
       <div class="dates">started {_stamp(run.get("started"))} ·
         ended {_stamp(run.get("ended")) if run.get("ended") else "running"}</div>
     </a>"""
@@ -782,14 +783,14 @@ def rules_panel(report: dict[str, Any] | None) -> str:
         )
     rows = "".join(
         f"<tr><td>{html.escape(str(r.get('rule')))}</td>"
-        f'<td class="st {html.escape(str(r.get("status")).lower())}">'
+        f'<td class="st {html.escape(str(r.get("status")).lower().replace("/", ""))}">'
         f"{html.escape(str(r.get('status')))}</td>"
         f"<td>{html.escape(str(r.get('evidence')))}</td></tr>"
         for r in report.get("rules", [])
     )
     summary = report.get("summary") or {}
     chips = " ".join(
-        f'<span class="badge {key.lower()}">{key} {value}</span>'
+        f'<span class="badge {key.lower().replace("/", "")}">{key} {value}</span>'
         for key, value in summary.items()
     )
     return f"""
@@ -998,8 +999,8 @@ a { color: #93c5fd; text-decoration: none; }
 .badge.idle { background:#1e293b; color:#94a3b8; border:1px solid #334155; }
 .badge.pass { background:#052e16; color:#4ade80; border:1px solid #166534; }
 .badge.fail { background:#450a0a; color:#f87171; border:1px solid #7f1d1d; }
-.badge.n\/a { background:#1e293b; color:#94a3b8; border:1px solid #334155; }
-td.st.pass { color:#4ade80; } td.st.fail { color:#f87171; } td.st.n\/a { color:#94a3b8; }
+.badge.na { background:#1e293b; color:#94a3b8; border:1px solid #334155; }
+td.st.pass { color:#4ade80; } td.st.fail { color:#f87171; } td.st.na { color:#94a3b8; }
 main.panel, section.panel { background:#111a2e; border:1px solid #1e293b; border-radius:12px;
         padding:18px; margin:0 28px 18px; }
 table { width:100%; border-collapse:collapse; font-size:12px; }
