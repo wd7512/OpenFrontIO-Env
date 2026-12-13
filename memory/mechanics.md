@@ -40,3 +40,10 @@
   land decides who snowballs.
 - A full game can run to the 170-minute hard limit (1,020,000 ticks), so
   long-run survival and economy matter as much as the opening.
+
+## Endgame mechanic: cities are the troop cap
+- `max = 2*(tiles^0.6*1000 + 50000) + 250000*city_levels`. Losing a city
+  drops max troops immediately; a lost city cluster starts a death spiral
+  (lower max -> lower regen -> fewer troops -> lose more tiles).
+- The overview's `units` list has every city's (x, y, level): defend them
+  like the win condition, because they are.

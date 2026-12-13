@@ -26,3 +26,7 @@
   Grew to 35,834 tiles (tick 2,153), broke alliance with nation-2, then
   collapsed to 0 by tick 3,103. Breaking an alliance to attack a peer opens
   the dogpile; keep allies and only strike players already losing.
+- **2026-12-13, World 50/100 Meta Ember, 108 decisions: decline not collapse.**
+  21,780 tiles at decision 61, then 17,907 -> 7,245 -> 2,645 -> 0 while the
+  player fought one nation with acknowledge_risk overrides and noted
+  "City 98 LOST". Losing cities cut max troops from ~1.8M to ~0.3M.
