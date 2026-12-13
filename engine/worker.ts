@@ -2016,6 +2016,7 @@ class EngineSession {
         smallID: player.smallID(),
         troops: player.troops(),
         maxTroops: game.config().maxTroops(player),
+        alive: player.isAlive(),
         gold: player.gold().toString(),
         tiles: player.numTilesOwned(),
         spawnTile:

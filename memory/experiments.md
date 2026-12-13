@@ -88,3 +88,16 @@
   targets. Same seed will be rerun as a matched A/B.
 - The b-run shows the other late-game failure: snowball to #1, then the
   dogpile. Alliances late in the game are the missing behaviour.
+
+## 2026-12-13 - World 20 Medium: peaked 195k then eliminated (decision 259)
+- CLI+MCP DeepSeek v4.1 Flash, seed WORLD20M, 300-decision cap.
+- Trajectory: 68k by decision 41, 112k by 101, peak ~195,885 at 161, then
+  steady decline to 0 at decision 259 (tick 12,953).
+- Same late-game failure shape as World 10 Easy-b: snowball to #1, then lose
+  the endgame. The new `alive` field lets the player stop once eliminated
+  instead of spending the remaining budget.
+
+## 2026-12-13 - World 30 nations + 100 tribes Hard: survived the cap
+- 300 decisions (tick 15,003), 27,618 tiles, 1.02M troops, no winner.
+- Small but alive at the cap - the only World/Hard run so far that was not
+  eliminated.

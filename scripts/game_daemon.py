@@ -104,6 +104,7 @@ def compact(game: GameSession) -> dict[str, Any]:
             "tiles": human["tiles"],
             "troops": round(human["troops"]),
             "max": round(human.get("max_troops") or 0),
+            "alive": human.get("alive", True),
             "gold": human["gold"],
             "spawn": human["spawn"],
         },

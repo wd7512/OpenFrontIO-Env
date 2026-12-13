@@ -301,6 +301,7 @@ class GameSession:
                 "human": {
                     "troops": human["troops"],
                     "max_troops": human.get("maxTroops"),
+                    "alive": human.get("alive", True),
                     "gold": human["gold"],
                     "tiles": human["tiles"],
                 },
@@ -1016,6 +1017,7 @@ class GameSession:
                 "name": human["name"],
                 "troops": human["troops"],
                 "max_troops": human.get("maxTroops"),
+                "alive": human.get("alive", True),
                 "gold": human["gold"],
                 "tiles": human["tiles"],
                 "spawn": human["spawnTile"],

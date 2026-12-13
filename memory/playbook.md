@@ -14,6 +14,12 @@
 7. If the tool reply contains `stall_hint` (tiles unchanged for 5 decisions),
    STOP repeating orders: re-read the overview and grid, pick a different
    target, and use only listed `boat_targets` for boat attacks.
+8. Long-game phases: (a) land rush - expand and farm tribes, never fight a
+   nation; (b) growth - build cities, keep every alliance renewed, fight only
+   players under a third of your troops or already dogpiled; (c) endgame -
+   as #1 you attract dogpiles: hold 30% reserve, post threatened fronts,
+   pick off attackers one at a time. When only allies remain and you are
+   over twice the next player, break one alliance at a time and absorb it.
 
 # OpenFront solo playbook - tempo, boats, exchange rates
 
