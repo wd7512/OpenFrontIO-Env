@@ -9,6 +9,9 @@
   relative to max regen fastest - spending is not wasted.
 - Attack slider: `troops = attackRatio * current troops`; every order is a
   percent of *current* troops (1-100).
+- Defence is your troops: an incoming attack is cancelled 1:1 by your counter
+  and the surplus decides the push. Spending troops on attacks therefore
+  lowers your defence directly - keep a reserve.
 - Neutral expansion cost: ~16.5 troops/tile plains, 20 highland, 25 mountain,
   plus attacker loss `mag/5` per tile (mag 80/100/120).
 - Player combat per tile: `0.36*mag*clamp(D/A,0.6,2) + 0.0052*mag*(D/T)`.

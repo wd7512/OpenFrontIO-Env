@@ -24,6 +24,11 @@
 # OpenFront solo playbook - tempo, boats, exchange rates
 
 ## Ethos
+- **Your troops are your defence.** There is no separate defence stat: a
+  counter absorbs your army and the surplus pushes. Every attack spends the
+  reserve that would have stopped the next attacker, so in combat keep a
+  strong reserve (>= 30% of max, more when several nations border you) and
+  never trade the whole army for tiles.
 - One decision = 50 ticks (5 s). Make the single highest-value order each decision; idle decisions are lost growth. A fresh land attack on a target you already attack merges into that push, so re-attack to top a winner up — but cancel a losing push (cancel_attack / cancel_boat exist; ~25% retreat malus) instead of letting it drain to zero.
 - Every player you touch takes a −70 relation hit (Medium) and auto-rejects any pending alliance from you — an attack is a permanent front. Few, water-bounded fronts beat a wide blob; the biggest empire becomes the map's dogpile. Prefer weak, low-density targets, then finish them.
 - Hold ~30% of max in reserve for counters and posts; convert troops to tiles only when the front is quiet. Growth/tick = (10 + troops^0.73/4)·(1 − troops/max); max = 2·(tiles^0.6·1000 + 50000) + 250000·city levels. Human keeps 100% max/growth; Medium nations 75%/95%; tribes 1/3 and 50%. Cities (including captured) are how max scales; each next city costs 125k·2^n, so spend gold down steadily — a hoard is a stalled tempo.
