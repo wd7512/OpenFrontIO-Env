@@ -20,6 +20,8 @@ import os
 import shutil
 import socket
 import time
+import urllib.error
+import urllib.request
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from typing import Any
@@ -29,6 +31,7 @@ log = logging.getLogger(__name__)
 RUNS_DIR = Path("runs")
 PROGRESS = Path("progress.json")
 CLIENT_PORT = 9000
+REPLAY_UPSTREAM = "http://127.0.0.1:3001"
 MAX_CHECKPOINTS = 400
 
 
@@ -86,6 +89,68 @@ def _checkpoints(run: Path) -> list[dict[str, Any]]:
     return rows
 
 
+def event_artifacts(
+    run_dir: Path,
+) -> tuple[list[dict[str, Any]], dict[str, Any] | None]:
+    """Recover checkpoints and the last ownership grid from a CLI run's events.
+
+    CLI player runs have no daemon writing checkpoints.jsonl or grid files,
+    but the event stream contains every end_decision result (tick, tiles,
+    troops, max, gold) and every get_grid result. Parsing it here gives those
+    runs the same timeline and map as daemon runs.
+    """
+    events = run_dir / "live_events.jsonl"
+    if not events.is_file():
+        return [], None
+    rows: list[dict[str, Any]] = []
+    grid: dict[str, Any] | None = None
+    for line in events.read_text(encoding="utf-8").splitlines():
+        try:
+            event = json.loads(line)
+        except ValueError:
+            continue
+        part = event.get("part") or {}
+        if event.get("type") != "tool_use":
+            continue
+        state = part.get("state") or {}
+        output = state.get("output")
+        if not isinstance(output, str):
+            continue
+        try:
+            payload = json.loads(output)
+        except ValueError:
+            continue
+        if part.get("tool") == "game_end_decision" and isinstance(payload, dict):
+            human = payload.get("human") or {}
+            try:
+                gold = float(human.get("gold") or 0)
+            except (TypeError, ValueError):
+                gold = 0
+            rows.append(
+                {
+                    "decision": payload.get("decision"),
+                    "tick": payload.get("tick"),
+                    "tiles": human.get("tiles", 0),
+                    "troops": human.get("troops", 0),
+                    "max": human.get("max_troops", 0),
+                    "gold": gold,
+                    "incoming": 0,
+                    "outgoing": 0,
+                    "nations_alive": None,
+                    "tribes_alive": None,
+                    "alliances": None,
+                    "winner": payload.get("winner"),
+                }
+            )
+        elif (
+            part.get("tool") == "game_get_grid"
+            and isinstance(payload, dict)
+            and "cells" in payload
+        ):
+            grid = payload
+    return rows, grid
+
+
 def discover(runs_dir: Path) -> list[dict[str, Any]]:
     runs = []
     if not runs_dir.is_dir():
@@ -135,6 +200,11 @@ def discover(runs_dir: Path) -> list[dict[str, Any]]:
             if (run / "grids").is_dir()
             else []
         )
+        event_grid: dict[str, Any] | None = None
+        if not checks or not grids:
+            event_checks, event_grid = event_artifacts(run)
+            if not checks:
+                checks = event_checks
         decisions, actions = 0, []
         plan = run / "plan.jsonl"
         if plan.is_file():
@@ -156,6 +226,7 @@ def discover(runs_dir: Path) -> list[dict[str, Any]]:
                 "status": status,
                 "checkpoints": checks,
                 "latest_grid": grids[-1].name if grids else None,
+                "event_grid": event_grid,
                 "mtime": (run / "status.json").stat().st_mtime
                 if (run / "status.json").is_file()
                 else run.stat().st_mtime,
@@ -214,10 +285,20 @@ def port_open(port: int) -> bool:
 def replay_section(run: dict[str, Any]) -> str:
     """Embed the real client replay when the tape and client are available."""
     if not run.get("has_record"):
-        return ""
+        return (
+            '<section class="panel"><h2>Replay</h2>'
+            '<p class="muted">No replay tape for this run. A tape is written '
+            "to record.json when the game process has OPENFRONT_RECORD_DIR "
+            "set (launch_player does; the socket daemon does not).</p></section>"
+        )
     route = route_map().get(run["name"])
     if not route:
-        return ""
+        return (
+            '<section class="panel"><h2>Replay</h2>'
+            '<p class="muted">Tape exists but is not indexed yet - the replay '
+            "server assigns route ids on its next refresh "
+            "(runs/route_ids.json).</p></section>"
+        )
     url = f"http://localhost:{CLIENT_PORT}/w0/game/{route}?spectate"
     link = f'<a class="button" href="{url}" target="_blank" rel="noopener">open ↗</a>'
     if not port_open(CLIENT_PORT):
@@ -423,9 +504,17 @@ def run_page(run: dict[str, Any]) -> str:
     status = run["status"]
     checks = run["checkpoints"]
     me = status.get("me", {})
-    grid_url = (
-        f"/run/{run['name']}/grid/{run['latest_grid']}" if run["latest_grid"] else ""
-    )
+    if run["latest_grid"]:
+        grid_setup = (
+            f"const GRID_URL={json.dumps(f'/run/{run["name"]}/grid/{run["latest_grid"]}')};"
+            " const GRID_DATA=null;"
+        )
+    elif run.get("event_grid"):
+        grid_setup = (
+            f"const GRID_URL=null; const GRID_DATA={json.dumps(run['event_grid'])};"
+        )
+    else:
+        grid_setup = ""
     rows = "\n".join(
         f"<tr><td>{c.get('decision')}</td><td>{_fmt(c.get('tick'))}</td>"
         f"<td>{_fmt(c.get('tiles'))}</td><td>{_fmt(c.get('troops'))}</td>"
@@ -456,11 +545,12 @@ def run_page(run: dict[str, Any]) -> str:
 </div>
 {chart(checks, "tiles", "#4ade80")}
 {chart(checks, "troops", "#60a5fa")}
+{chart(checks, "gold", "#fbbf24")}
 </section>
 {obs_panels(status)}
 <section class="panel">
 <h2>Map</h2>
-{f'<canvas id="map" width="1000" height="500"></canvas><script>const GRID_URL={json.dumps(grid_url)};</script>' if grid_url else '<p class="muted">no grid checkpoint yet</p>'}
+{f'<canvas id="map" width="1000" height="500"></canvas><script>{grid_setup}</script>' if grid_setup else '<p class="muted">No ownership map was captured for this run.</p>'}
 </section>
 {replay_section(run)}
 {actions_panel(run.get("actions", []))}
@@ -476,8 +566,11 @@ def run_page(run: dict[str, Any]) -> str:
 
 MAP_JS = """
 async function draw() {
-  if (!GRID_URL) return;
-  const grid = await (await fetch(GRID_URL)).json();
+  let grid = typeof GRID_DATA !== 'undefined' ? GRID_DATA : null;
+  if (!grid) {
+    if (typeof GRID_URL === 'undefined' || !GRID_URL) return;
+    grid = await (await fetch(GRID_URL)).json();
+  }
   const canvas = document.getElementById('map');
   if (!canvas) return;
   const ctx = canvas.getContext('2d');
@@ -583,16 +676,55 @@ class Handler(BaseHTTPRequestHandler):
         body: str | bytes,
         status: int = 200,
         ctype: str = "text/html; charset=utf-8",
+        cors: bool = False,
     ) -> None:
         data = body.encode("utf-8") if isinstance(body, str) else body
         self.send_response(status)
         self.send_header("Content-Type", ctype)
         self.send_header("Content-Length", str(len(data)))
+        if cors:
+            self.send_header("Access-Control-Allow-Origin", "*")
+            self.send_header("Cache-Control", "no-store")
         self.end_headers()
         self.wfile.write(data)
 
+    def _proxy_replay(self, path: str) -> None:
+        """Forward the client's archive API (/game/<id>) to the replay server.
+
+        The vendored client in dev asks ``http://localhost:8787`` for archived
+        records; serving them from the dashboard port keeps one URL for the
+        user and avoids the red "not found" box.
+        """
+        try:
+            with urllib.request.urlopen(REPLAY_UPSTREAM + path, timeout=3) as response:
+                self._send(
+                    response.read(),
+                    status=response.status,
+                    ctype=response.headers.get_content_type(),
+                    cors=True,
+                )
+        except urllib.error.HTTPError as error:
+            self._send(b"", status=error.code, ctype="text/plain", cors=True)
+        except OSError:
+            self._send(
+                b"replay archive is not running (serve_replays on :3001)",
+                status=503,
+                ctype="text/plain",
+                cors=True,
+            )
+
+    def do_OPTIONS(self) -> None:  # noqa: N802 (http.server API)
+        self.send_response(204)
+        self.send_header("Access-Control-Allow-Origin", "*")
+        self.send_header("Access-Control-Allow-Headers", "Content-Type")
+        self.send_header("Access-Control-Allow-Methods", "GET, OPTIONS")
+        self.end_headers()
+
     def do_GET(self) -> None:  # noqa: N802 (http.server API)
         path = self.path.split("?")[0]
+        if path.startswith("/game/"):
+            self._proxy_replay(path)
+            return
         runs = discover(self.runs_dir)
         if path == "/":
             self._send(landing(runs))
