@@ -19,6 +19,7 @@ import logging
 import os
 import shutil
 import socket
+import subprocess
 import time
 import urllib.error
 import urllib.request
@@ -167,6 +168,17 @@ def event_artifacts(
     return rows, grid
 
 
+def _run_mtime(run: Path, running: bool) -> float:
+    """Freshness stamp: the live tape while running, else the newest artifact."""
+    candidates = [
+        run / ("record.json" if running else "status.json"),
+        run / "live_result.json",
+        run / "live_events.jsonl",
+    ]
+    times = [path.stat().st_mtime for path in candidates if path.is_file()]
+    return max(times) if times else _started_at(run)
+
+
 def _started_at(run: Path) -> float:
     """Run start: the directory's birth time, else its oldest artifact."""
     try:
@@ -194,10 +206,26 @@ def _stamp(epoch: float | None) -> str:
     return time.strftime("%d %b %H:%M", time.gmtime(epoch))
 
 
+def live_launcher_names() -> set[str]:
+    """Run names whose player process is alive right now (one ps call)."""
+    try:
+        out = subprocess.run(
+            ["ps", "-Ao", "command"], capture_output=True, text=True, timeout=10
+        ).stdout
+    except (OSError, subprocess.SubprocessError):
+        return set()
+    names = set()
+    for line in out.splitlines():
+        if "launch_player.py" in line and "--name " in line:
+            names.add(line.split("--name ", 1)[1].split()[0])
+    return names
+
+
 def discover(runs_dir: Path) -> list[dict[str, Any]]:
     runs = []
     if not runs_dir.is_dir():
         return runs
+    live_names = live_launcher_names()
     for run in sorted(runs_dir.iterdir()):
         if not run.is_dir():
             continue
@@ -211,7 +239,7 @@ def discover(runs_dir: Path) -> list[dict[str, Any]]:
         # A CLI game in flight has no live_result.json yet: the replay tape
         # (flushed every decision) is the live evidence. Events only appear
         # when the process exits.
-        running = not result and bool(record)
+        running = not result and (bool(record) or run.name in live_names)
         if not meta and not result and not has_events and not record:
             continue
         if not meta and result:
@@ -303,11 +331,7 @@ def discover(runs_dir: Path) -> list[dict[str, Any]]:
                 "running": running,
                 "started": _started_at(run),
                 "ended": None if running else _ended_at(run),
-                "mtime": (run / "record.json").stat().st_mtime
-                if running
-                else (run / "status.json").stat().st_mtime
-                if (run / "status.json").is_file()
-                else run.stat().st_mtime,
+                "mtime": _run_mtime(run, running),
                 "plan_decisions": decisions,
                 "actions": actions[-30:],
             }
