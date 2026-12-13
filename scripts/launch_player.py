@@ -277,6 +277,8 @@ def main(argv: list[str] | None = None) -> int:
         env = build_isolated_env(run=run)
     if meta_key:
         env["MUSE_API_KEY"] = meta_key
+    if dotenv.get("OPENROUTER_API_KEY"):
+        env["OPENROUTER_API_KEY"] = dotenv["OPENROUTER_API_KEY"]
     env["OPENCODE_DISABLE_AUTOUPDATE"] = "true"
     prompt = build_prompt(args)
     (out / "player_prompt.md").write_text(prompt, encoding="utf-8")
