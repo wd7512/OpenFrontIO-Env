@@ -335,6 +335,7 @@ class GameSession:
                     "tiles": human["tiles"],
                 },
                 "stall_decisions": self._stall_decisions,
+                **self._economy_hint(),
             }
             if self._stall_decisions >= 5:
                 reply["stall_hint"] = (
@@ -1063,6 +1064,24 @@ class GameSession:
         if engine is not None:
             engine.close()
 
+    def _economy_hint(self) -> dict[str, Any]:
+        """Deterministic gold-spending reminder (no decision taken)."""
+        assert self._snapshot is not None
+        gold = float(self._snapshot["human"]["gold"] or 0)
+        cities = [
+            unit
+            for unit in self._snapshot.get("units", [])
+            if unit.get("type") == "City"
+        ]
+        cost = min(1_000_000, 125_000 * (2 ** len(cities)))
+        hint: dict[str, Any] = {"next_city_cost": cost}
+        if gold >= cost:
+            hint["gold_hint"] = (
+                f"you hold {gold:.0f} gold; the next city costs {cost} - "
+                "build_sites.city in the overview lists valid tiles"
+            )
+        return hint
+
     def _project(self, status: str) -> dict[str, Any]:
         assert self._snapshot is not None
         human = self._snapshot["human"]
@@ -1201,6 +1220,7 @@ class GameSession:
                 # the LLM can choose to respect.
                 "safe_attack_percent": safe_percent,
                 "gold": human["gold"],
+                **self._economy_hint(),
                 "tiles": human["tiles"],
                 "spawn": human["spawnTile"],
             },

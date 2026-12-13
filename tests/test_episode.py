@@ -297,6 +297,7 @@ def test_overview_is_controlled_human_state_not_engine_internals() -> None:
             assert start["human"].pop("max_troops") > START_TROOPS
             assert 0 <= start["human"].pop("safe_attack_percent") <= 100
             assert isinstance(start["human"].pop("build_sites"), dict)
+            assert start["human"].pop("next_city_cost") > 0
             assert start["human"] == expected_human
             assert start["nations"] == []
             assert start["attacks"] == []
@@ -310,6 +311,7 @@ def test_overview_is_controlled_human_state_not_engine_internals() -> None:
             assert overview["human"].pop("max_troops") > START_TROOPS
             assert 0 <= overview["human"].pop("safe_attack_percent") <= 100
             overview["human"].pop("build_sites")
+            overview["human"].pop("next_city_cost")
             assert overview["human"] == start["human"]
             assert overview["tick"] == start["tick"] == START_TICK
 
