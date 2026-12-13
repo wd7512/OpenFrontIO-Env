@@ -36,3 +36,8 @@
 - Same model, same seed. Supports the harness thesis: concise imperative
   rules + deterministic calculators change behavior more than a long
   passive playbook.
+
+## 2026-12-13 - plains 1v1 Hard won (DeepSeek v4.1 Flash)
+- CLI+MCP player, 24 decisions, winner "Agent", 9,532 tiles. Same memory
+  as the Medium win; the model kept a reserve and used calculate_attack
+  before committing.

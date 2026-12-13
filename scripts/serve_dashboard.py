@@ -18,6 +18,8 @@ import json
 import logging
 import os
 import shutil
+import socket
+import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from typing import Any
@@ -26,6 +28,7 @@ log = logging.getLogger(__name__)
 
 RUNS_DIR = Path("runs")
 PROGRESS = Path("progress.json")
+CLIENT_PORT = 9000
 MAX_CHECKPOINTS = 400
 
 
@@ -148,6 +151,7 @@ def discover(runs_dir: Path) -> list[dict[str, Any]]:
         runs.append(
             {
                 "name": run.name,
+                "has_record": (run / "record.json").is_file(),
                 "meta": meta,
                 "status": status,
                 "checkpoints": checks,
@@ -192,18 +196,82 @@ def _fmt(value: Any) -> str:
     return html.escape(str(value))
 
 
+def route_map() -> dict[str, str]:
+    try:
+        return json.loads((RUNS_DIR / "route_ids.json").read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
+
+
+def port_open(port: int) -> bool:
+    try:
+        with socket.create_connection(("127.0.0.1", port), timeout=0.25):
+            return True
+    except OSError:
+        return False
+
+
+def replay_section(run: dict[str, Any]) -> str:
+    """Embed the real client replay when the tape and client are available."""
+    if not run.get("has_record"):
+        return ""
+    route = route_map().get(run["name"])
+    if not route:
+        return ""
+    url = f"http://localhost:{CLIENT_PORT}/w0/game/{route}?spectate"
+    link = f'<a class="button" href="{url}" target="_blank" rel="noopener">open ↗</a>'
+    if not port_open(CLIENT_PORT):
+        return (
+            f'<section class="panel"><h2>Replay {link}</h2>'
+            f'<p class="muted">The real client is not running on port '
+            f"{CLIENT_PORT} right now - start it with "
+            f"<code>SKIP_BROWSER_OPEN=true npm run start:client</code> in "
+            f"vendor/OpenFrontIO.</p></section>"
+        )
+    return (
+        f'<section class="panel"><h2>Replay {link}</h2>'
+        f'<iframe class="replay" src="{url}" title="real client replay" '
+        f'loading="lazy"></iframe></section>'
+    )
+
+
+def run_state(run: dict[str, Any]) -> tuple[str, str]:
+    """Honest state badge: never call a finished or empty run live."""
+    status = run["status"]
+    meta = run["meta"]
+    me = status.get("me") or {}
+    winner = status.get("winner")
+    human_name = (status.get("human") or {}).get("name") or "Agent"
+    if winner:
+        if str(winner) in (human_name, "Agent"):
+            return "win", f"WIN · {winner}"
+        return "lost", f"ENDED · {winner}"
+    if meta.get("kind") == "cli":
+        decisions = status.get("decisions") or 0
+        if status.get("timed_out"):
+            return "failed", "TIMEOUT"
+        if status.get("returncode") not in (0, None):
+            return "failed", f"FAILED rc={status.get('returncode')}"
+        if me.get("tiles", 0) == 0 and decisions > 0:
+            return "lost", "ELIMINATED"
+        if decisions == 0:
+            return "idle", "EMPTY"
+        return "idle", "ENDED"
+    if me.get("tiles", 0) == 0 and (status.get("tick") or 0) > 0:
+        return "lost", "ELIMINATED"
+    if time.time() - run["mtime"] < 600:
+        return "live", "LIVE"
+    return "idle", "IDLE"
+
+
 def run_card(run: dict[str, Any]) -> str:
     meta = run["meta"]
     status = run["status"]
     me = status.get("me", {})
     checks = run["checkpoints"]
     tiles = [c.get("tiles", 0) for c in checks]
-    winner = status.get("winner")
-    badge = (
-        f'<span class="badge win">WIN · {html.escape(str(winner))}</span>'
-        if winner
-        else '<span class="badge live">live</span>'
-    )
+    state, label = run_state(run)
+    badge = f'<span class="badge {state}">{html.escape(label)}</span>'
     spark = sparkline(tiles)
     last = checks[-1] if checks else {}
     return f"""
@@ -355,7 +423,6 @@ def run_page(run: dict[str, Any]) -> str:
     status = run["status"]
     checks = run["checkpoints"]
     me = status.get("me", {})
-    winner = status.get("winner")
     grid_url = (
         f"/run/{run['name']}/grid/{run['latest_grid']}" if run["latest_grid"] else ""
     )
@@ -374,7 +441,7 @@ def run_page(run: dict[str, Any]) -> str:
 <style>{CSS}</style></head>
 <body>
 <header><p><a href="/">← all runs</a></p>
-<h1>{html.escape(run["name"])} {'<span class="badge win">WIN · ' + html.escape(str(winner)) + "</span>" if winner else ""}</h1>
+<h1>{html.escape(run["name"])} <span class="badge {run_state(run)[0]}">{html.escape(run_state(run)[1])}</span></h1>
 <p class="sub">{html.escape(json.dumps(meta))}</p></header>
 <main>
 <section class="panel">
@@ -395,6 +462,7 @@ def run_page(run: dict[str, Any]) -> str:
 <h2>Map</h2>
 {f'<canvas id="map" width="1000" height="500"></canvas><script>const GRID_URL={json.dumps(grid_url)};</script>' if grid_url else '<p class="muted">no grid checkpoint yet</p>'}
 </section>
+{replay_section(run)}
 {actions_panel(run.get("actions", []))}
 <section class="panel">
 <h2>Checkpoints</h2>
@@ -470,6 +538,9 @@ a { color: #93c5fd; text-decoration: none; }
 .badge { font-size:10px; text-transform:uppercase; letter-spacing:.06em; border-radius:999px; padding:2px 8px; }
 .badge.live { background:#052e16; color:#4ade80; border:1px solid #166534; }
 .badge.win { background:#422006; color:#fbbf24; border:1px solid #92400e; }
+.badge.lost { background:#450a0a; color:#f87171; border:1px solid #7f1d1d; }
+.badge.failed { background:#451a03; color:#fb923c; border:1px solid #7c2d12; }
+.badge.idle { background:#1e293b; color:#94a3b8; border:1px solid #334155; }
 main.panel, section.panel { background:#111a2e; border:1px solid #1e293b; border-radius:12px;
         padding:18px; margin:0 28px 18px; }
 table { width:100%; border-collapse:collapse; font-size:12px; }
@@ -478,6 +549,11 @@ th:first-child, td:first-child { text-align:left; }
 th { color:#64748b; font-weight:600; }
 .chart { display:block; margin:8px 0; background:#0b1220; border-radius:8px; }
 canvas { width:100%; height:auto; border-radius:8px; background:#0b1220; }
+.replay { width:100%; height:640px; border:0; border-radius:8px; background:#000; }
+.button { display:inline-block; background:#1d4ed8; color:#fff; padding:3px 10px;
+          border-radius:6px; font-size:12px; }
+h2 .button { margin-left:8px; vertical-align:middle; }
+code { background:#0b1220; padding:1px 5px; border-radius:4px; }
 .foot { color:#64748b; font-size:11px; }
 .resources { display:flex; flex-wrap:wrap; gap:8px; margin:10px 0 0; }
 .res { background:#111a2e; border:1px solid #1e293b; border-radius:8px;
@@ -560,10 +636,13 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--runs", default="runs")
     parser.add_argument("--port", type=int, default=8787)
+    parser.add_argument("--client-port", type=int, default=9000)
     parser.add_argument("--host", default="127.0.0.1")
     args = parser.parse_args(argv)
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(message)s")
     Handler.runs_dir = Path(args.runs)
+    global CLIENT_PORT
+    CLIENT_PORT = args.client_port
     server = ThreadingHTTPServer((args.host, args.port), Handler)
     log.info("dashboard on http://%s:%s", args.host, args.port)
     try:

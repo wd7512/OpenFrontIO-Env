@@ -29,9 +29,9 @@
    "difficulty": "hard",
    "nations": 1,
    "tribes": 0,
-   "status": "pending",
-   "evidence": null,
-   "note": ""
+   "status": "done",
+   "evidence": "runs/cli-plains-1v1-hard",
+   "note": "DeepSeek v4.1 Flash via CLI+MCP: 24 decisions, won (9,532 tiles)"
   },
   {
    "id": "britannia-5-hard",
