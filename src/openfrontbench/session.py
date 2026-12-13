@@ -379,7 +379,8 @@ class GameSession:
         max_troops = float(self._snapshot["human"].get("maxTroops") or 0)
         if troops <= 0:
             return 0
-        floor = max(0.25 * max_troops, self._strongest_neighbour_troops())
+        # 30% reserve: below that the regen curve sags and a counter hurts.
+        floor = max(0.30 * max_troops, self._strongest_neighbour_troops())
         return max(0, min(100, int((troops - floor) / troops * 100)))
 
     def _check_percent(self, percent: object) -> int:
@@ -1065,20 +1066,27 @@ class GameSession:
             engine.close()
 
     def _economy_hint(self) -> dict[str, Any]:
-        """Deterministic gold-spending reminder (no decision taken)."""
+        """Deterministic gold-spending reminder across every structure."""
         assert self._snapshot is not None
         gold = float(self._snapshot["human"]["gold"] or 0)
-        cities = [
-            unit
-            for unit in self._snapshot.get("units", [])
-            if unit.get("type") == "City"
-        ]
-        cost = min(1_000_000, 125_000 * (2 ** len(cities)))
-        hint: dict[str, Any] = {"next_city_cost": cost}
-        if gold >= cost:
+        raw = self._snapshot["human"].get("nextCosts") or {}
+        costs: dict[str, int] = {}
+        for label, value in raw.items():
+            try:
+                costs[label] = int(value)
+            except (TypeError, ValueError):
+                continue
+        hint: dict[str, Any] = {"next_costs": costs}
+        affordable = sorted(
+            (label for label, cost in costs.items() if gold >= cost),
+            key=lambda label: costs[label],
+        )
+        if affordable:
+            listed = ", ".join(f"{label} ({costs[label]})" for label in affordable[:5])
             hint["gold_hint"] = (
-                f"you hold {gold:.0f} gold; the next city costs {cost} - "
-                "build_sites.city in the overview lists valid tiles"
+                f"you hold {gold:.0f} gold; affordable now: {listed} - "
+                "build_sites lists valid tiles for city/port/defense-post/"
+                "missile-silo"
             )
         return hint
 
@@ -1215,6 +1223,7 @@ class GameSession:
                 "alive": human.get("alive", True),
                 "neutral_border": human.get("neutralBorder", False),
                 "build_sites": human.get("buildSites", {}),
+                "next_costs": human.get("nextCosts", {}),
                 # Largest slider that keeps 25% max and stays above the
                 # strongest bordering neighbour: a deterministic constraint
                 # the LLM can choose to respect.

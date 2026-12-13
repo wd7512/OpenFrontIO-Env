@@ -4,8 +4,9 @@ Each rule has an ID. After every game `scripts/check_rules.py` scores adherence
 from the recorded orders and checkpoints, so the prose stays short and every
 line is accountable.
 
-- **R1 Reserve.** Keep at least 25% of max troops in reserve after any attack
-  while a nation borders you; below 10% troop generation collapses.
+- **R1 Reserve.** Keep at least 30% of max troops in reserve after any attack
+  while a nation borders you: regen sags below ~30% and you are vulnerable
+  to a counter; below 10% troop generation collapses.
 - **R2 Boats.** A transport landing uses at most 5% of current troops.
 - **R3 Alliances.** Never break an alliance except in the final endgame when
   you are more than twice the ally's troops.

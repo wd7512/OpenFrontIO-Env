@@ -19,6 +19,7 @@ import logging
 import os
 import shutil
 import socket
+import statistics
 import subprocess
 import time
 import urllib.error
@@ -534,15 +535,22 @@ def cached_rule_report(run: dict[str, Any]) -> dict[str, Any] | None:
     return report
 
 
-_TOKEN_CACHE: dict[str, tuple[float, dict[str, int]]] = {}
+_TOKEN_CACHE: dict[str, tuple[float, dict[str, Any]]] = {}
 
 
-def token_usage(run: dict[str, Any]) -> dict[str, int]:
-    """Prompt/completion/cache tokens summed from a run's event stream."""
+def token_usage(run: dict[str, Any]) -> dict[str, Any]:
+    """Token totals and per-call prompt/output lists from the event stream."""
     cached = _TOKEN_CACHE.get(run["name"])
     if cached and cached[0] == run["mtime"]:
         return cached[1]
-    totals = {"input": 0, "output": 0, "cache_read": 0, "cache_write": 0}
+    totals: dict[str, Any] = {
+        "input": 0,
+        "output": 0,
+        "cache_read": 0,
+        "cache_write": 0,
+        "prompt_calls": [],
+        "output_calls": [],
+    }
     path = RUNS_DIR / run["name"] / "live_events.jsonl"
     if path.is_file():
         for line in path.read_text(encoding="utf-8").splitlines():
@@ -553,17 +561,33 @@ def token_usage(run: dict[str, Any]) -> dict[str, int]:
             if event.get("type") != "step_finish":
                 continue
             tokens = (event.get("part") or {}).get("tokens") or {}
-            totals["input"] += int(tokens.get("input") or 0)
-            totals["output"] += int(tokens.get("output") or 0)
             cache = tokens.get("cache") or {}
+            prompt = int(tokens.get("input") or 0) + int(cache.get("read") or 0)
+            output = int(tokens.get("output") or 0)
+            totals["input"] += int(tokens.get("input") or 0)
+            totals["output"] += output
             totals["cache_read"] += int(cache.get("read") or 0)
             totals["cache_write"] += int(cache.get("write") or 0)
+            totals["prompt_calls"].append(prompt)
+            totals["output_calls"].append(output)
     _TOKEN_CACHE[run["name"]] = (run["mtime"], totals)
     return totals
 
 
+def _avg_median(values: list[int]) -> str:
+    if not values:
+        return "-"
+    return f"{statistics.mean(values):,.0f} / {statistics.median(values):,.0f}"
+
+
 def model_of(run: dict[str, Any]) -> str:
-    return str(run["meta"].get("model") or "unknown").split("/")[-1]
+    """Model name with its provider in brackets (same name can be served by
+    several providers, e.g. Muse Ember via opencode-go, opencode or Meta)."""
+    raw = str(run["meta"].get("model") or "unknown")
+    if raw == "unknown":
+        return raw
+    provider, _, rest = raw.partition("/")
+    return f"{rest or raw} [{provider}]"
 
 
 def summary_row(model: str, data: dict[str, Any]) -> str:
@@ -601,6 +625,8 @@ def adherence_page(runs: list[dict[str, Any]]) -> str:
             "output": 0,
             "cache_read": 0,
             "cache_write": 0,
+            "prompt_calls": [],
+            "output_calls": [],
         }
         for model in models
     }
@@ -610,6 +636,8 @@ def adherence_page(runs: list[dict[str, Any]]) -> str:
         tokens = token_usage(run)
         for key in ("input", "output", "cache_read", "cache_write"):
             outcomes[model][key] += tokens.get(key, 0)
+        outcomes[model]["prompt_calls"].extend(tokens.get("prompt_calls", []))
+        outcomes[model]["output_calls"].extend(tokens.get("output_calls", []))
         report = cached_rule_report(run)
         if not report:
             continue
@@ -643,6 +671,13 @@ def adherence_page(runs: list[dict[str, Any]]) -> str:
                 f"<small>{rate:.0%}</small></td>"
             )
         body += f"<tr><th>{rule}</th>{tds}</tr>"
+    per_call = "".join(
+        f"<tr><th>{html.escape(model)}</th><td>{len(data['prompt_calls'])}</td>"
+        f"<td>{_avg_median(data['prompt_calls'])}</td>"
+        f"<td>{_avg_median(data['output_calls'])}</td></tr>"
+        for model, data in outcomes.items()
+        if data["prompt_calls"]
+    )
     summary = "".join(
         summary_row(model, data)
         for model, data in outcomes.items()
@@ -661,6 +696,11 @@ are rules a run could not measure (e.g. no overview before an order)</p></header
 <h2>Pass rate by rule × model</h2>
 <table class="matrix"><thead><tr><th>rule</th>{header}</tr></thead>
 <tbody>{body}</tbody></table>
+</section>
+<section class="panel">
+<h2>Tokens per call (avg / median)</h2>
+<table><thead><tr><th>model</th><th>calls</th><th>input</th><th>output</th></tr></thead>
+<tbody>{per_call}</tbody></table>
 </section>
 <section class="panel">
 <h2>Outcomes by model</h2>

@@ -278,6 +278,7 @@ interface Snapshot {
     alive: boolean;
     neutralBorder: boolean;
     buildSites: Record<string, { x: number; y: number }[]>;
+    nextCosts: Record<string, string>;
     gold: string;
     tiles: number;
     spawnTile: { x: number; y: number } | null;
@@ -2084,6 +2085,14 @@ class EngineSession {
             ),
         ),
         buildSites,
+        // Exact next price of every build-menu item (engine cost function),
+        // so the agent never biases its economy toward just one structure.
+        nextCosts: Object.fromEntries(
+          Object.entries(BUILDABLE).map(([label, type]) => [
+            label,
+            game.unitInfo(type).cost(game, player).toString(),
+          ]),
+        ),
         gold: player.gold().toString(),
         tiles: player.numTilesOwned(),
         spawnTile:

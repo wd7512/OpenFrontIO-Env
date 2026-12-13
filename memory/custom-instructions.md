@@ -3,7 +3,7 @@
 These override the general playbook when they conflict.
 
 ## Troops and economy
-- **Keep baseline troop capacity above 25% of max at all times.** Troop
+- **Keep baseline troop capacity above 30% of max at all times.** Troop
   generation scales with current troops, so a low army regenerates slowly;
   dropping below 10% is fatal and takes a long time to recover from.
 - **Opening: build one city and one port first.** They fund both economy and
