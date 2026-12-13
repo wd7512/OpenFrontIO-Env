@@ -69,3 +69,29 @@ pinned (`A >= 1.667*D`), the estimated loss per tile and erasure cost.
 
 The dashboard is served with
 `uv run python scripts/serve_dashboard.py --port 8787` (http://127.0.0.1:8787).
+
+## Real replay viewer
+
+Run pages embed the actual vendored OpenFrontIO client replaying the run's
+tape. Two background servers are needed:
+
+```bash
+# 1. the real client renderer
+cd vendor/OpenFrontIO && npm ci && SKIP_BROWSER_OPEN=true npm run start:client   # :9000
+# 2. archive server over runs/ (the vite /w0 proxy targets :3001)
+uv run python scripts/serve_replays.py --raw runs --port 3001 --client-port 9000
+# 3. dashboard
+uv run python scripts/serve_dashboard.py --port 8787 --client-port 9000
+```
+
+A run needs `record.json` (the worker writes it when
+`OPENFRONT_RECORD_DIR` is set, which `launch_player.py` does). Direct replay
+URL: `http://localhost:9000/w0/game/<route id>?spectate` (route ids live in
+`runs/route_ids.json`).
+
+## Measuring context growth
+
+`uv run python analysis/run_events.py runs/*/live_events.jsonl` reports steps,
+tool mix, errors, repeated calls, decision count and the prompt-token
+trajectory (early vs late quarters) - the empirical signal for context
+degradation over long games.
