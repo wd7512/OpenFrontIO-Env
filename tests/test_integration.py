@@ -29,8 +29,12 @@ def test_ci_guarded_lit_review() -> None:
 
 
 def test_opencode_valid_json() -> None:
-    text = _read("opencode.json")
-    json.loads(text)
+    # No project opencode.json: the project intentionally falls back to the
+    # user's global OpenCode config. Validate it only when one exists.
+    path = ROOT / "opencode.json"
+    if not path.is_file():
+        return
+    json.loads(path.read_text(encoding="utf-8"))
 
 
 def test_readme_overhaul_tracks() -> None:
