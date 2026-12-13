@@ -158,6 +158,17 @@ def test_britannia_solo_default_through_tools() -> None:
                 "relation",
                 "betrayals",
             }
+            is_err, text = await _call(
+                session,
+                "calculate_attack",
+                {"target": nation["id"], "percent": 40},
+            )
+            assert is_err is False, text
+            estimate = json.loads(text)
+            assert estimate["target"] == nation["id"]
+            assert estimate["pins_loss_floor"] in (True, False)
+            assert "strongest_neighbour_troops" in estimate
+            assert "reserve_vs_neighbour" in estimate
             home_tiles = started["human"]["tiles"]
 
             is_err, text = await _call(

@@ -338,6 +338,16 @@ class GameSession:
         except Exception as exc:
             log.debug("record capture skipped: %s", exc)
 
+    def _strongest_neighbour_troops(self) -> float:
+        """Highest troop count among bordering nations and tribes."""
+        assert self._snapshot is not None
+        troops = [
+            float(n.get("troops") or 0)
+            for n in self._snapshot.get("nations", [])
+            if n.get("alive", True) and n.get("borders_human")
+        ] + [float(t.get("troops") or 0) for t in self._snapshot.get("tribe_list", [])]
+        return max(troops, default=0.0)
+
     def _check_percent(self, percent: object) -> int:
         """Validate a slider percentage (1..100, the live client's control)."""
         if (
@@ -426,6 +436,9 @@ class GameSession:
                 estimate["reserve_fraction_after"] = (
                     estimate["reserve_after"] / max_troops
                 )
+            neighbour = self._strongest_neighbour_troops()
+            estimate["strongest_neighbour_troops"] = neighbour
+            estimate["reserve_vs_neighbour"] = estimate["reserve_after"] - neighbour
             return estimate
 
     def order_attack(self, target: object, percent: object = 20) -> dict[str, Any]:
@@ -464,10 +477,18 @@ class GameSession:
                     "troops": reserve,
                     "fraction_of_max": reserve / max_troops,
                 }
+                neighbour = self._strongest_neighbour_troops()
+                payload["strongest_neighbour_troops"] = neighbour
                 if reserve < 0.3 * max_troops:
                     payload["warning"] = (
                         f"low reserve: {reserve:.0f} troops left "
                         f"({reserve / max_troops:.0%} of max) after this order"
+                    )
+                if neighbour > 0 and reserve < neighbour:
+                    payload["neighbour_warning"] = (
+                        f"after this order you have {reserve:.0f} troops but the "
+                        f"strongest bordering neighbour has {neighbour:.0f} - "
+                        "you are inviting an attack"
                     )
             return payload
 
