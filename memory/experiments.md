@@ -110,3 +110,12 @@
   isolated spawn + two alliances + city upgrades kept it alive. It then broke
   an alliance, peaked at 40,266 tiles (top-4) and got dogpiled.
 - Leaders at that tick: Indonesia ~73k, Japan ~67k, Russia ~65k.
+
+## 2026-12-13 - custom instruction charter v1
+- `memory/custom-instructions.md` v1: reserve-before-force, diplomacy
+  before war, war only with an edge (A>=1.667D and D<0.4x or dogpiled),
+  one front, no stalls, spend gold, endgame dogpile plan, note every 10
+  decisions.
+- First run with the charter: plains 1v1 Medium (seed PLAINM3) **won**,
+  winner Agent, 9,021 tiles, 12 decisions. Matched with the earlier Medium
+  win (2/2 for the current memory generation).
