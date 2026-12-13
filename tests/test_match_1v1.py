@@ -81,6 +81,7 @@ def test_1v1_lifecycle_through_tools() -> None:
                 "next_decision",
                 "in_spawn_phase",
                 "winner",
+                "stall_decisions",
                 "tribes",
                 "tribes_list",
                 "boats",
