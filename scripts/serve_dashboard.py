@@ -1,0 +1,430 @@
+"""Live run dashboard: a local landing page over ``runs/``.
+
+Every ``runs/<name>`` written by ``scripts/game_daemon.py`` (meta.json,
+status.json, checkpoints.jsonl, grids/) becomes a card with its current
+state, a sparkline and a checkpoint timeline; the run page renders the
+ownership grid on a canvas and the latest observation.
+
+    uv run python scripts/serve_dashboard.py --port 8787
+
+Stdlib only (http.server); read-only over the run directories.
+"""
+
+from __future__ import annotations
+
+import argparse
+import html
+import json
+import logging
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+from typing import Any
+
+log = logging.getLogger(__name__)
+
+RUNS_DIR = Path("runs")
+PROGRESS = Path("progress.json")
+MAX_CHECKPOINTS = 400
+
+
+def load_progress() -> list[dict[str, Any]]:
+    try:
+        return json.loads(PROGRESS.read_text(encoding="utf-8")).get("ladder", [])
+    except (OSError, ValueError):
+        return []
+
+
+def progress_section(items: list[dict[str, Any]]) -> str:
+    if not items:
+        return ""
+    done = sum(1 for item in items if item.get("status") == "done")
+    rows = []
+    for item in items:
+        status = item.get("status", "pending")
+        mark = {"done": "✓", "active": "▶", "failed": "✗"}.get(status, "○")
+        evidence = item.get("evidence") or ""
+        note = item.get("note") or ""
+        detail = f'<span class="ev">{html.escape(str(evidence))}</span>' if evidence else ""
+        if note:
+            detail += f' <span class="note">{html.escape(str(note))}</span>'
+        rows.append(
+            f'<li class="step {html.escape(status)}"><span class="mark">{mark}</span>'
+            f'<span class="lbl">{html.escape(item.get("label", item.get("id", "?")))}</span>'
+            f"{detail}</li>"
+        )
+    return f"""
+    <section class="progress">
+      <h2>Curriculum <small>{done}/{len(items)} complete</small></h2>
+      <ol class="ladder">{''.join(rows)}</ol>
+    </section>"""
+
+
+def _read_json(path: Path) -> dict[str, Any]:
+    try:
+        return json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
+
+
+def _checkpoints(run: Path) -> list[dict[str, Any]]:
+    path = run / "checkpoints.jsonl"
+    if not path.is_file():
+        return []
+    rows = []
+    for line in path.read_text(encoding="utf-8").splitlines()[-MAX_CHECKPOINTS:]:
+        try:
+            rows.append(json.loads(line))
+        except ValueError:
+            continue
+    return rows
+
+
+def discover(runs_dir: Path) -> list[dict[str, Any]]:
+    runs = []
+    if not runs_dir.is_dir():
+        return runs
+    for run in sorted(runs_dir.iterdir()):
+        if not run.is_dir() or not (run / "meta.json").is_file():
+            continue
+        meta = _read_json(run / "meta.json")
+        status = _read_json(run / "status.json")
+        checks = _checkpoints(run)
+        grids = sorted((run / "grids").glob("grid-*.json")) if (run / "grids").is_dir() else []
+        runs.append(
+            {
+                "name": run.name,
+                "meta": meta,
+                "status": status,
+                "checkpoints": checks,
+                "latest_grid": grids[-1].name if grids else None,
+                "mtime": (run / "status.json").stat().st_mtime
+                if (run / "status.json").is_file()
+                else run.stat().st_mtime,
+                "plan_decisions": sum(
+                    1
+                    for line in (run / "plan.jsonl").read_text(encoding="utf-8").splitlines()
+                    if line.strip()
+                )
+                if (run / "plan.jsonl").is_file()
+                else 0,
+            }
+        )
+    runs.sort(key=lambda r: r["mtime"], reverse=True)
+    return runs
+
+
+def sparkline(values: list[float], width: int = 220, height: int = 44, color: str = "#4ade80") -> str:
+    if len(values) < 2:
+        return f'<svg width="{width}" height="{height}"></svg>'
+    lo, hi = min(values), max(values)
+    span = hi - lo or 1.0
+    step = width / (len(values) - 1)
+    points = " ".join(
+        f"{i * step:.1f},{height - 3 - (v - lo) / span * (height - 6):.1f}"
+        for i, v in enumerate(values)
+    )
+    return (
+        f'<svg width="{width}" height="{height}" viewBox="0 0 {width} {height}">'
+        f'<polyline fill="none" stroke="{color}" stroke-width="1.6" points="{points}"/>'
+        "</svg>"
+    )
+
+
+def _fmt(value: Any) -> str:
+    if isinstance(value, (int, float)):
+        if abs(value) >= 1_000_000:
+            return f"{value / 1_000_000:.2f}M"
+        if abs(value) >= 10_000:
+            return f"{value / 1000:.1f}k"
+        return f"{value:,.0f}"
+    return html.escape(str(value))
+
+
+def run_card(run: dict[str, Any]) -> str:
+    meta = run["meta"]
+    status = run["status"]
+    me = status.get("me", {})
+    checks = run["checkpoints"]
+    tiles = [c.get("tiles", 0) for c in checks]
+    winner = status.get("winner")
+    badge = (
+        '<span class="badge win">WINNER</span>'
+        if winner
+        else '<span class="badge live">live</span>'
+    )
+    spark = sparkline(tiles)
+    return f"""
+    <a class="card" href="/run/{html.escape(run['name'])}">
+      <div class="card-head">
+        <h2>{html.escape(run['name'])}</h2>{badge}
+      </div>
+      <div class="chips">
+        <span>{html.escape(str(meta.get('map', '?')))}</span>
+        <span>{html.escape(str(meta.get('difficulty', '?')))}</span>
+        <span>{_fmt(meta.get('nations', 0))} nations</span>
+        <span>{_fmt(meta.get('tribes', 0))} tribes</span>
+        <span>seed {html.escape(str(meta.get('game_id') or '-'))}</span>
+        <span>spawn {html.escape(str(meta.get('spawn')))}</span>
+      </div>
+      <div class="stats">
+        <div><b>{_fmt(me.get('tiles', 0))}</b><small>tiles</small></div>
+        <div><b>{_fmt(me.get('troops', 0))}</b><small>troops</small></div>
+        <div><b>{_fmt(me.get('gold', 0))}</b><small>gold</small></div>
+        <div><b>{_fmt(status.get('tick', 0))}</b><small>tick</small></div>
+        <div><b>{_fmt(status.get('nations_alive', 0))}</b><small>nations</small></div>
+        <div><b>{_fmt(status.get('tribes_alive', 0))}</b><small>tribes</small></div>
+      </div>
+      {spark}
+      <div class="foot">{run['plan_decisions']} decisions planned</div>
+    </a>"""
+
+
+def landing(runs: list[dict[str, Any]]) -> str:
+    cards = "\n".join(run_card(run) for run in runs) or "<p>No runs yet.</p>"
+    ladder = progress_section(load_progress())
+    return f"""<!doctype html>
+<html><head><meta charset="utf-8"><title>OpenFront runs</title>
+<meta http-equiv="refresh" content="20">
+<style>{CSS}</style></head>
+<body>
+<header><h1>OpenFrontIO research runs</h1>
+<p class="sub">{len(runs)} run(s) · auto-refresh 20s · <a href="/api/runs">api</a></p></header>
+{ladder}
+<main class="grid">{cards}</main>
+</body></html>"""
+
+
+def chart(checks: list[dict[str, Any]], key: str, color: str, width: int = 760, height: int = 180) -> str:
+    values = [float(c.get(key) or 0) for c in checks]
+    if len(values) < 2:
+        return "<p class='muted'>not enough checkpoints</p>"
+    lo, hi = min(values), max(values)
+    span = hi - lo or 1.0
+    step = width / (len(values) - 1)
+    points = " ".join(
+        f"{i * step:.1f},{height - 8 - (v - lo) / span * (height - 24):.1f}"
+        for i, v in enumerate(values)
+    )
+    return (
+        f'<svg class="chart" width="{width}" height="{height}" viewBox="0 0 {width} {height}">'
+        f'<text x="4" y="12" fill="#94a3b8" font-size="10">{html.escape(key)} max {_fmt(hi)}</text>'
+        f'<polyline fill="none" stroke="{color}" stroke-width="1.8" points="{points}"/>'
+        "</svg>"
+    )
+
+
+def run_page(run: dict[str, Any]) -> str:
+    status = run["status"]
+    checks = run["checkpoints"]
+    me = status.get("me", {})
+    winner = status.get("winner")
+    grid_url = (
+        f"/run/{run['name']}/grid/{run['latest_grid']}" if run["latest_grid"] else ""
+    )
+    rows = "\n".join(
+        f"<tr><td>{c.get('decision')}</td><td>{_fmt(c.get('tick'))}</td>"
+        f"<td>{_fmt(c.get('tiles'))}</td><td>{_fmt(c.get('troops'))}</td>"
+        f"<td>{_fmt(c.get('gold'))}</td><td>{_fmt(c.get('incoming'))}</td>"
+        f"<td>{_fmt(c.get('nations_alive'))}</td><td>{_fmt(c.get('tribes_alive'))}</td>"
+        f"<td>{html.escape(str(c.get('winner') or ''))}</td></tr>"
+        for c in checks[-40:][::-1]
+    )
+    meta = run["meta"]
+    return f"""<!doctype html>
+<html><head><meta charset="utf-8"><title>{html.escape(run['name'])}</title>
+<meta http-equiv="refresh" content="20">
+<style>{CSS}</style></head>
+<body>
+<header><p><a href="/">← all runs</a></p>
+<h1>{html.escape(run['name'])} {'<span class="badge win">WINNER</span>' if winner else ''}</h1>
+<p class="sub">{html.escape(json.dumps(meta))}</p></header>
+<main>
+<section class="panel">
+<h2>Current</h2>
+<div class="stats big">
+<div><b>{_fmt(me.get('tiles', 0))}</b><small>tiles</small></div>
+<div><b>{_fmt(me.get('troops', 0))}</b><small>troops</small></div>
+<div><b>{_fmt(me.get('gold', 0))}</b><small>gold</small></div>
+<div><b>{_fmt(status.get('tick', 0))}</b><small>tick</small></div>
+<div><b>{_fmt(status.get('nations_alive', 0))}</b><small>nations</small></div>
+<div><b>{_fmt(status.get('tribes_alive', 0))}</b><small>tribes</small></div>
+</div>
+{chart(checks, 'tiles', '#4ade80')}
+{chart(checks, 'troops', '#60a5fa')}
+</section>
+<section class="panel">
+<h2>Map</h2>
+{f'<canvas id="map" width="1000" height="500"></canvas><script>const GRID_URL={json.dumps(grid_url)};</script>' if grid_url else '<p class="muted">no grid checkpoint yet</p>'}
+</section>
+<section class="panel">
+<h2>Checkpoints</h2>
+<table><thead><tr><th>dec</th><th>tick</th><th>tiles</th><th>troops</th><th>gold</th><th>incoming</th><th>nations</th><th>tribes</th><th>winner</th></tr></thead>
+<tbody>{rows}</tbody></table>
+</section>
+</main>
+<script>{MAP_JS}</script>
+</body></html>"""
+
+
+MAP_JS = """
+async function draw() {
+  if (!GRID_URL) return;
+  const grid = await (await fetch(GRID_URL)).json();
+  const canvas = document.getElementById('map');
+  if (!canvas) return;
+  const ctx = canvas.getContext('2d');
+  const cols = grid.cols, rows = grid.rows;
+  const cw = canvas.width / cols, ch = canvas.height / rows;
+  let cells = [], s = grid.cells, i = 0;
+  while (i < s.length) {
+    const ch2 = s[i++]; let j = i;
+    while (j < s.length && s[j] >= '0' && s[j] <= '9') j++;
+    const n = j > i ? parseInt(s.slice(i, j), 10) : 1;
+    for (let k = 0; k < n; k++) cells.push(ch2);
+    i = j;
+  }
+  const color = (id) => {
+    if (id === 'water') return '#0b1220';
+    if (id === 'land') return '#334155';
+    if (id === 'human') return '#22c55e';
+    if (id === 'tribe') return '#b91c1c';
+    let h = 0; for (const c of id) h = (h * 31 + c.charCodeAt(0)) >>> 0;
+    const hue = h % 360;
+    return `hsl(${hue} 70% 55%)`;
+  };
+  const legend = grid.legend;
+  for (let r = 0; r < rows; r++) {
+    for (let c = 0; c < cols; c++) {
+      const ch2 = cells[r * cols + c];
+      if (ch2 === undefined) continue;
+      ctx.fillStyle = color(legend[ch2] || 'land');
+      ctx.fillRect(c * cw, r * ch, Math.ceil(cw), Math.ceil(ch));
+    }
+  }
+}
+draw();
+"""
+
+CSS = """
+:root { color-scheme: dark; }
+body { margin:0; font: 14px/1.5 -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+       background:#0b1220; color:#e2e8f0; }
+header { padding: 24px 28px 8px; }
+h1 { margin: 0 0 4px; font-size: 22px; } h2 { margin: 0 0 12px; font-size: 16px; }
+a { color: #93c5fd; text-decoration: none; }
+.sub { color:#94a3b8; margin: 0; }
+.muted { color:#64748b; }
+.grid { display:grid; grid-template-columns: repeat(auto-fill, minmax(340px, 1fr));
+        gap:16px; padding: 16px 28px 40px; }
+.card { display:block; background:#111a2e; border:1px solid #1e293b; border-radius:12px;
+        padding:16px; color:inherit; transition: border-color .15s; }
+.card:hover { border-color:#3b82f6; }
+.card-head { display:flex; justify-content:space-between; align-items:center; gap:8px; }
+.card-head h2 { margin:0; font-size:15px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.chips { display:flex; flex-wrap:wrap; gap:6px; margin:10px 0; }
+.chips span { background:#1e293b; color:#cbd5e1; border-radius:999px; padding:2px 9px; font-size:11px; }
+.stats { display:grid; grid-template-columns: repeat(6, 1fr); gap:8px; margin:8px 0; }
+.stats.big { grid-template-columns: repeat(6, 1fr); max-width: 760px; }
+.stats div { display:flex; flex-direction:column; }
+.stats b { font-size:15px; } .stats small { color:#64748b; font-size:10px; text-transform:uppercase; letter-spacing:.04em; }
+.badge { font-size:10px; text-transform:uppercase; letter-spacing:.06em; border-radius:999px; padding:2px 8px; }
+.badge.live { background:#052e16; color:#4ade80; border:1px solid #166534; }
+.badge.win { background:#422006; color:#fbbf24; border:1px solid #92400e; }
+main.panel, section.panel { background:#111a2e; border:1px solid #1e293b; border-radius:12px;
+        padding:18px; margin:0 28px 18px; }
+table { width:100%; border-collapse:collapse; font-size:12px; }
+th, td { text-align:right; padding:4px 8px; border-bottom:1px solid #1e293b; }
+th:first-child, td:first-child { text-align:left; }
+th { color:#64748b; font-weight:600; }
+.chart { display:block; margin:8px 0; background:#0b1220; border-radius:8px; }
+canvas { width:100%; height:auto; border-radius:8px; background:#0b1220; }
+.foot { color:#64748b; font-size:11px; }
+.progress { background:#111a2e; border:1px solid #1e293b; border-radius:12px;
+            padding:18px; margin:0 28px 8px; }
+.progress h2 small { color:#64748b; font-weight:400; }
+.ladder { list-style:none; margin:0; padding:0; display:grid;
+          grid-template-columns: repeat(auto-fill, minmax(340px, 1fr)); gap:6px 18px; }
+.step { display:flex; gap:8px; align-items:baseline; padding:4px 6px;
+        border-radius:6px; color:#cbd5e1; font-size:12px; }
+.step .mark { width:16px; text-align:center; color:#475569; }
+.step.done .mark { color:#22c55e; } .step.done .lbl { color:#86efac; }
+.step.active .mark { color:#fbbf24; } .step.failed .mark { color:#ef4444; }
+.step .ev { color:#64748b; font-size:11px; }
+.step .note { color:#94a3b8; font-size:11px; font-style:italic; }
+"""
+
+
+class Handler(BaseHTTPRequestHandler):
+    runs_dir = RUNS_DIR
+    server_version = "OpenFrontDashboard/1.0"
+
+    def _send(self, body: str | bytes, status: int = 200, ctype: str = "text/html; charset=utf-8") -> None:
+        data = body.encode("utf-8") if isinstance(body, str) else body
+        self.send_response(status)
+        self.send_header("Content-Type", ctype)
+        self.send_header("Content-Length", str(len(data)))
+        self.end_headers()
+        self.wfile.write(data)
+
+    def do_GET(self) -> None:  # noqa: N802 (http.server API)
+        path = self.path.split("?")[0]
+        runs = discover(self.runs_dir)
+        if path == "/":
+            self._send(landing(runs))
+            return
+        if path == "/api/runs":
+            slim = [
+                {
+                    "name": r["name"],
+                    "meta": r["meta"],
+                    "status": r["status"],
+                    "decisions": r["plan_decisions"],
+                }
+                for r in runs
+            ]
+            self._send(json.dumps(slim, indent=1), ctype="application/json")
+            return
+        if path == "/health":
+            self._send("ok", ctype="text/plain")
+            return
+        parts = path.strip("/").split("/")
+        if len(parts) >= 2 and parts[0] == "run":
+            run = next((r for r in runs if r["name"] == parts[1]), None)
+            if run is None:
+                self._send("<h1>unknown run</h1>", status=404)
+                return
+            if len(parts) == 2:
+                self._send(run_page(run))
+                return
+            if len(parts) == 4 and parts[2] == "grid":
+                grid = (self.runs_dir / run["name"] / "grids" / parts[3]).resolve()
+                if grid.is_file() and grid.parent.name == "grids":
+                    self._send(grid.read_bytes(), ctype="application/json")
+                    return
+        self._send("<h1>not found</h1>", status=404)
+
+    def log_message(self, fmt: str, *args: object) -> None:
+        log.debug(fmt, *args)
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--runs", default="runs")
+    parser.add_argument("--port", type=int, default=8787)
+    parser.add_argument("--host", default="127.0.0.1")
+    args = parser.parse_args(argv)
+    logging.basicConfig(level=logging.INFO, format="%(asctime)s %(message)s")
+    Handler.runs_dir = Path(args.runs)
+    server = ThreadingHTTPServer((args.host, args.port), Handler)
+    log.info("dashboard on http://%s:%s", args.host, args.port)
+    try:
+        server.serve_forever()
+    except KeyboardInterrupt:
+        pass
+    finally:
+        server.server_close()
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

@@ -1,0 +1,114 @@
+{
+ "ladder": [
+  {
+   "id": "plains-1v1-easy",
+   "label": "Plains 1v1 - beat an Easy nation",
+   "map": "plains",
+   "difficulty": "easy",
+   "nations": 1,
+   "tribes": 0,
+   "status": "pending",
+   "evidence": null,
+   "note": ""
+  },
+  {
+   "id": "plains-1v1-medium",
+   "label": "Plains 1v1 - beat a Medium nation",
+   "map": "plains",
+   "difficulty": "medium",
+   "nations": 1,
+   "tribes": 0,
+   "status": "pending",
+   "evidence": null,
+   "note": ""
+  },
+  {
+   "id": "plains-1v1-hard",
+   "label": "Plains 1v1 - beat a Hard nation",
+   "map": "plains",
+   "difficulty": "hard",
+   "nations": 1,
+   "tribes": 0,
+   "status": "pending",
+   "evidence": null,
+   "note": ""
+  },
+  {
+   "id": "britannia-5-hard",
+   "label": "Britannia 5 nations - survive Hard",
+   "map": "britannia",
+   "difficulty": "hard",
+   "nations": 5,
+   "tribes": 0,
+   "status": "pending",
+   "evidence": null,
+   "note": ""
+  },
+  {
+   "id": "world-10-easy",
+   "label": "World 10 nations - beat Easy",
+   "map": "world",
+   "difficulty": "easy",
+   "nations": 10,
+   "tribes": 0,
+   "status": "pending",
+   "evidence": null,
+   "note": ""
+  },
+  {
+   "id": "world-20-medium",
+   "label": "World 20 nations - beat Medium",
+   "map": "world",
+   "difficulty": "medium",
+   "nations": 20,
+   "tribes": 0,
+   "status": "pending",
+   "evidence": null,
+   "note": ""
+  },
+  {
+   "id": "world-30-100-hard",
+   "label": "World 30 nations + 100 tribes - survive Hard",
+   "map": "world",
+   "difficulty": "hard",
+   "nations": 30,
+   "tribes": 100,
+   "status": "pending",
+   "evidence": null,
+   "note": ""
+  },
+  {
+   "id": "world-50-400-hard-survive",
+   "label": "World 50 nations + 400 tribes - survive Hard to tick 10k",
+   "map": "world",
+   "difficulty": "hard",
+   "nations": 50,
+   "tribes": 400,
+   "status": "pending",
+   "evidence": null,
+   "note": ""
+  },
+  {
+   "id": "world-50-400-hard-win",
+   "label": "World 50 nations + 400 tribes - WIN on Hard",
+   "map": "world",
+   "difficulty": "hard",
+   "nations": 50,
+   "tribes": 400,
+   "status": "pending",
+   "evidence": null,
+   "note": ""
+  },
+  {
+   "id": "world-50-400-impossible-win",
+   "label": "World 50 nations + 400 tribes - WIN on Impossible",
+   "map": "world",
+   "difficulty": "impossible",
+   "nations": 50,
+   "tribes": 400,
+   "status": "pending",
+   "evidence": null,
+   "note": ""
+  }
+ ]
+}
