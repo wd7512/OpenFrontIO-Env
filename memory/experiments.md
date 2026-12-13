@@ -161,3 +161,20 @@
   still 100% attacks at low reserve and one alliance break).
 - Direction supported: fewer, sharper rules did not hurt the win and improved
   adherence. n=1 each; rerun on more seeds before claiming a general effect.
+
+## 2026-12-13 - model comparison, plains 1v1 Hard (seed PLAINH2, rules memory)
+| model | decisions | outcome |
+|---|---|---|
+| DeepSeek v4.1 Flash | 26 | **won**, 8,268 tiles |
+| Muse Spark 1.3 Contributor | 30 | **won**, 8,067 tiles |
+| Hy4 Flash | 11 | **lost** to "Certified Organic Hamster" |
+- Both winners played long games; Hy4 Flash was eliminated early. n=1 each.
+- Muse Ember 1.1 Free could not be re-tested here after the free-limit error;
+  the model pool below keeps trying it with backoff.
+
+## 2026-12-13 - World 20 Medium + 50/400 Antarctica with charter
+- World 20 Medium (WORLD20N): eliminated at decision 101.
+- World 50/400 Hard Antarctica spawn (WORLD50N): eliminated at decision 135
+  (matches Greenland's 135; still no 50/400 win).
+- Model pool started: 5 Muse slots (cycling Muse Ember 1.1 Free and Muse
+  Spark 1.3 Contributor) + 5 Hy4 Flash slots, supervised by run_pool.py.

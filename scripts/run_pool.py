@@ -19,6 +19,8 @@ import signal
 import subprocess
 import sys
 import time
+import zlib
+from datetime import datetime, timezone
 from pathlib import Path
 
 LOG = logging.getLogger("run_pool")
@@ -94,7 +96,7 @@ def save_state(state: dict) -> None:
 
 def launch(slot: str, model: str, state: dict) -> int:
     state["seed"] = int(state.get("seed", 0)) + 1
-    seed = f"POOL{abs(hash(model)) % 1000:03d}{state['seed']:04d}"
+    seed = f"POOL{zlib.crc32(model.encode()) % 1000:03d}{state['seed']:04d}"
     scenario = SCENARIOS[(state["seed"] + len(slot)) % len(SCENARIOS)]
     name = f"pool-{slot}-{int(time.time())}"
     argv = [
@@ -147,7 +149,12 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--muse", type=int, default=5)
     parser.add_argument("--hy4", type=int, default=5)
-    parser.add_argument("--muse-model", default="opencode-go/muse-ember-1.1-free")
+    parser.add_argument(
+        "--muse-model",
+        action="append",
+        default=None,
+        help="repeatable; muse slots cycle through these models",
+    )
     parser.add_argument("--hy4-model", default="opencode-go/hy4-flash")
     parser.add_argument("--interval", type=float, default=30.0)
     parser.add_argument(
@@ -157,20 +164,24 @@ def main(argv: list[str] | None = None) -> int:
     )
     parser.add_argument("--dry-run", action="store_true")
     args = parser.parse_args(argv)
+    POOL.mkdir(parents=True, exist_ok=True)
     logging.basicConfig(
         level=logging.INFO,
         format="%(asctime)s %(levelname)s %(message)s",
         handlers=[
-            logging.FileHandler(POOL / "supervisor.log")
-            if POOL.mkdir(parents=True, exist_ok=True) is None
-            else logging.NullHandler(),
+            logging.FileHandler(POOL / "supervisor.log"),
             logging.StreamHandler(),
         ],
     )
-    deadline = time.mktime(time.strptime(args.until, "%Y-%m-%dT%H:%M:%SZ")) - time.timezone
+    deadline = (
+        datetime.strptime(args.until, "%Y-%m-%dT%H:%M:%SZ")
+        .replace(tzinfo=timezone.utc)
+        .timestamp()
+    )
     wanted: dict[str, str] = {}
+    muse_models = args.muse_model or ["opencode-go/muse-ember-1.1-free"]
     for index in range(args.muse):
-        wanted[f"muse-{index + 1}"] = args.muse_model
+        wanted[f"muse-{index + 1}"] = muse_models[index % len(muse_models)]
     for index in range(args.hy4):
         wanted[f"hy4-{index + 1}"] = args.hy4_model
     if args.dry_run:
@@ -203,8 +214,12 @@ def main(argv: list[str] | None = None) -> int:
                 elapsed = time.time() - float(entry.get("launched") or 0)
                 entry["pid"] = None
                 entry["next"] = time.time() + (600 if elapsed < 180 else 0)
-                LOG.info("slot %s finished after %.0fs; next at %s", slot, elapsed,
-                         time.strftime("%H:%M:%S", time.localtime(entry["next"])))
+                LOG.info(
+                    "slot %s finished after %.0fs; next at %s",
+                    slot,
+                    elapsed,
+                    time.strftime("%H:%M:%S", time.localtime(entry["next"])),
+                )
                 save_state(state)
         time.sleep(args.interval)
     LOG.info("pool stopping (deadline or signal)")
