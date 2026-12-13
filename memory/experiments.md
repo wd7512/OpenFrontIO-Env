@@ -152,3 +152,12 @@
   survived to 122; Greenland 135; Australia 92).
 - cli-custom-britannia-5-hard (charter v1): timed out at 2,400 s after 106
   decisions - Britannia remains unwon (0/4 attempts).
+
+## 2026-12-13 - stripped-memory A/B on plains 1v1 Hard (seed PLAINH2)
+- Full prose memory (playbook+mechanics+mistakes+charter): won, 24 decisions,
+  adherence 5 PASS / 5 FAIL.
+- Rules-only memory (rules.md+mechanics.md): **won**, 26 decisions, 8,268
+  tiles, adherence **7 PASS / 3 FAIL** (city built, no stall, notes written;
+  still 100% attacks at low reserve and one alliance break).
+- Direction supported: fewer, sharper rules did not hurt the win and improved
+  adherence. n=1 each; rerun on more seeds before claiming a general effect.
