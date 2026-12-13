@@ -21,6 +21,9 @@
   are cheaper than wars.
 - Defense posts multiply attacker losses ~5x inside their radius.
 - Tribes are bots: 1/3 max troops, half regen, accept alliances freely.
+- Relation to each nation is Hostile/Distrustful/Neutral/Friendly; a nation
+  that has betrayed alliances (betrayals > 0) fights at a debuff, so it is a
+  better target at equal troop counts.
 
 ## World map specifics
 - 2000x1000, 651,569 land tiles, 80% win bar = 521,255 tiles.

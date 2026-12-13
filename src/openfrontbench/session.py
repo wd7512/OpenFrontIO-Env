@@ -943,6 +943,8 @@ class GameSession:
                 "immune": nation.get("immune", False),
                 "borders_human": nation.get("borders_human", False),
                 "incoming_troops": nation.get("incoming_troops", 0),
+                "relation": nation.get("relation"),
+                "betrayals": nation.get("betrayals", 0),
             }
             for index, nation in enumerate(self._snapshot.get("nations", []))
         ]

@@ -29,6 +29,7 @@ import {
   Player,
   PlayerInfo,
   PlayerType,
+  Relation,
   UnitType,
 } from "../vendor/OpenFrontIO/src/core/game/Game";
 import { createGame } from "../vendor/OpenFrontIO/src/core/game/GameImpl";
@@ -164,6 +165,8 @@ interface NationState {
   immune: boolean;
   borders_human: boolean;
   incoming_troops: number;
+  relation: string;
+  betrayals: number;
 }
 
 interface AttackState {
@@ -2030,6 +2033,10 @@ class EngineSession {
             .incomingAttacks()
             .filter((attack) => !attack.retreating())
             .reduce((sum, attack) => sum + attack.troops(), 0),
+          // Diplomacy signal: how the nation feels about us, and how many
+          // alliances it has betrayed (a betrayer fights at a debuff).
+          relation: Relation[player.relation(nation)],
+          betrayals: nation.betrayals(),
         };
       }),
       human: {

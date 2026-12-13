@@ -155,7 +155,7 @@ async def start_solo_game(
 
 @mcp.tool()
 async def get_overview(ctx: Context) -> str:
-    """Current controlled human state; a pure query that never advances the simulation."""
+    """Current controlled human state; a pure query that never advances the simulation. Nation entries include relation (Hostile/Distrustful/Neutral/Friendly) and betrayals (a betrayer fights at a debuff)."""
     return json.dumps(await asyncio.to_thread(_session_of(ctx).overview))
 
 
