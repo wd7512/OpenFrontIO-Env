@@ -258,3 +258,12 @@ First probe, 3 replicates per variant, matched spawn 1280,975:
   hit the 30-min timeout at 6, 9 and 11 decisions. It can play, but it is far
   too slow for long World games at this concurrency; use it for short probes
   only (or one game at a time).
+
+## 2026-12-13 - adherence across 58 pool runs (Meta Muse Ember)
+Most-failed rules: R1 reserve 56/58, R11 neighbour risk 55/58,
+R6 opening builds 47/58, R9 calculated attack 47/58. Then R3 alliance
+breaks 21, R5 diplomacy-first 18, R7 stalls 12, R8 notes 9.
+- The four chronic failures are exactly the ones with the newest tool
+  support (safe_attack_percent, neighbour numbers, build_sites/next_costs,
+  calculate_attack). The next sample (pool runs after 23:10, which use all
+  of them) is the test of whether tool feedback moves these rates.
