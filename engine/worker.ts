@@ -252,8 +252,9 @@ interface Snapshot {
   boats: BoatState[];
   warships: {
     id: string;
-    troops: number;
     level: number;
+    health: number;
+    max_health: number | null;
     x: number;
     y: number;
   }[];
@@ -1936,14 +1937,15 @@ class EngineSession {
         id: String(boat.id()),
         troops: boat.troops(),
       })),
-      // Warships are a different instrument from transport boats: they
-      // fight for sea control, boats only carry a landing. Kept as their
-      // own list so the agent never confuses "build a boat to defend"
-      // (warship) with "send a landing" (transport).
+      // Warships have health, not troops: they fight for sea control while
+      // transport boats only carry a landing. Kept as their own list so the
+      // agent never confuses "build a boat to defend" (warship) with "send a
+      // landing" (transport).
       warships: player.units([UnitType.Warship]).map((ship) => ({
         id: String(ship.id()),
-        troops: ship.troops(),
         level: ship.level(),
+        health: ship.health(),
+        max_health: ship.info().maxHealth ?? null,
         x: game.x(ship.tile()),
         y: game.y(ship.tile()),
       })),

@@ -989,8 +989,9 @@ class GameSession:
         warships = [
             {
                 "id": ship["id"],
-                "troops": ship["troops"],
                 "level": ship.get("level"),
+                "health": ship.get("health"),
+                "max_health": ship.get("max_health"),
                 "x": ship.get("x"),
                 "y": ship.get("y"),
             }
