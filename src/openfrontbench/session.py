@@ -348,6 +348,16 @@ class GameSession:
         ] + [float(t.get("troops") or 0) for t in self._snapshot.get("tribe_list", [])]
         return max(troops, default=0.0)
 
+    def _safe_attack_percent(self) -> int:
+        """Largest slider that keeps 25% max and stays above the strongest neighbour."""
+        assert self._snapshot is not None
+        troops = float(self._snapshot["human"]["troops"])
+        max_troops = float(self._snapshot["human"].get("maxTroops") or 0)
+        if troops <= 0:
+            return 0
+        floor = max(0.25 * max_troops, self._strongest_neighbour_troops())
+        return max(0, min(100, int((troops - floor) / troops * 100)))
+
     def _check_percent(self, percent: object) -> int:
         """Validate a slider percentage (1..100, the live client's control)."""
         if (
@@ -502,7 +512,9 @@ class GameSession:
                 "max_troops": max_troops,
             }
 
-    def order_attack(self, target: object, percent: object = 20) -> dict[str, Any]:
+    def order_attack(
+        self, target: object, percent: object = 20, acknowledge_risk: bool = False
+    ) -> dict[str, Any]:
         """Order the human to expand or attack, then project the result.
 
         ``target`` is ``"expand"`` (adjacent neutral land), ``"nation-N"`` or
@@ -520,6 +532,17 @@ class GameSession:
                     f"{self._valid_targets()}, got {target!r}"
                 )
             share = self._check_percent(percent)
+            safe = self._safe_attack_percent()
+            if (
+                os.environ.get("OPENFRONT_ATTACK_GUARD") == "1"
+                and share > safe
+                and not acknowledge_risk
+            ):
+                raise SessionError(
+                    f"attack {share}% exceeds the safe {safe}% (25% reserve / "
+                    "strongest neighbour). Lower the percent, ally first, or "
+                    "pass acknowledge_risk=true to override."
+                )
             troops = self._attack_troops(share)
             assert self._engine is not None
             try:
@@ -1130,14 +1153,7 @@ class GameSession:
             {"id": ban["id"], "name": ban["name"]}
             for ban in self._snapshot.get("embargoes", [])
         ]
-        human_troops = float(human["troops"])
-        human_max = float(human.get("maxTroops") or 0)
-        reserve_floor = max(0.25 * human_max, self._strongest_neighbour_troops())
-        safe_percent = (
-            max(0, min(100, int((human_troops - reserve_floor) / human_troops * 100)))
-            if human_troops > 0
-            else 0
-        )
+        safe_percent = self._safe_attack_percent()
         return {
             "status": status,
             "scenario": self._scenario,

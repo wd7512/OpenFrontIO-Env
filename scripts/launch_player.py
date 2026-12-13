@@ -138,6 +138,11 @@ def main(argv: list[str] | None = None) -> int:
     )
     parser.add_argument("--opencode-bin", default="opencode")
     parser.add_argument(
+        "--attack-guard",
+        action="store_true",
+        help="refuse attacks above safe_attack_percent unless acknowledged",
+    )
+    parser.add_argument(
         "--compact-buffer",
         type=int,
         default=None,
@@ -199,6 +204,7 @@ def main(argv: list[str] | None = None) -> int:
         environment={
             "OPENFRONT_RECORD_DIR": str(out.resolve()),
             "OPENFRONT_RUN_DIR": str(out.resolve()),
+            **({"OPENFRONT_ATTACK_GUARD": "1"} if args.attack_guard else {}),
         },
     )
     config = build_config(

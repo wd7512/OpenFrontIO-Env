@@ -269,11 +269,18 @@ async def calculate_defense(ctx: Context) -> str:
 
 
 @mcp.tool()
-async def order_attack(ctx: Context, target: str, percent: StrictInt | str = 20) -> str:
-    """Order the human to expand or attack with a percent of current troops — the same attack slider a human uses (1-100, default 20). Target "expand" (adjacent neutral land), "nation-N" or "tribe-N". Size the percent from get_overview (target troops/tiles, your troops): production combat math is what decides the exchange. Production rules (immunity, shared border) decide whether the order lands; the next snapshot shows the result."""
+async def order_attack(
+    ctx: Context,
+    target: str,
+    percent: StrictInt | str = 20,
+    acknowledge_risk: bool = False,
+) -> str:
+    """Order the human to expand or attack with a percent of current troops — the same attack slider a human uses (1-100, default 20). Target "expand" (adjacent neutral land), "nation-N" or "tribe-N". Size the percent from get_overview (target troops/tiles, your troops): production combat math is what decides the exchange. Production rules (immunity, shared border) decide whether the order lands; the next snapshot shows the result. When the attack guard is on, a percent above safe_attack_percent is refused unless acknowledge_risk=true."""
     share = _coerce_int(percent, "percent")
     return json.dumps(
-        await asyncio.to_thread(_session_of(ctx).order_attack, target, share)
+        await asyncio.to_thread(
+            _session_of(ctx).order_attack, target, share, acknowledge_risk
+        )
     )
 
 

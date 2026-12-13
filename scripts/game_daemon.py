@@ -48,7 +48,7 @@ log = logging.getLogger("game_daemon")
 
 # op name -> (GameSession method, allowed kwargs)
 OPS: dict[str, tuple[str, tuple[str, ...]]] = {
-    "attack": ("order_attack", ("target", "percent")),
+    "attack": ("order_attack", ("target", "percent", "acknowledge_risk")),
     "cancel_attack": ("order_cancel_attack", ("attack_id",)),
     "boat": ("order_boat_attack", ("x", "y", "percent")),
     "cancel_boat": ("order_cancel_boat", ("unit_id",)),

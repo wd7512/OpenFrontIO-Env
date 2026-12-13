@@ -226,3 +226,17 @@ Tool calls per 100 decisions (non-end_decision) and mean prompt tokens:
   R11 - 12/12 attacks below the strongest neighbour).
 - Provider works end to end (model "meta/muse-ember-1.1", base
   https://api.meta.ai/v1); one sample is not a verdict on the model.
+
+## 2026-12-13 - prompt-variant probe (World 50/100 Hard, Meta Muse Ember)
+First probe, 3 replicates per variant, matched spawn 1280,975:
+| variant | adherence (full) | adherence (first 50 dec) | mean decisions | best tiles |
+|---|---|---|---|---|
+| baseline | 52% | **65%** | 116 | 75,332 |
+| checklist | 58% | 58% | 50.7 | 0 |
+| tool-first | 56% | 62% | 89.7 | 29,138 |
+- **Negative result:** the full-game adherence gain of the prompt variants is
+  an artifact of dying earlier (fewer late decisions, where adherence
+  collapses). In the matched first-50-decisions window the baseline is best.
+  More prose rules did not help.
+- Follow-up probe: a tool-level guardrail (order_attack refuses a percent
+  above safe_attack_percent unless acknowledge_risk=true) vs baseline.

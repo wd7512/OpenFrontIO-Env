@@ -25,22 +25,30 @@ sys.path.insert(0, str(ROOT / "scripts"))
 
 from check_rules import load_run, report  # noqa: E402
 
-VARIANTS: dict[str, list[str]] = {
-    "baseline": ["memory/rules.md", "memory/mechanics.md"],
-    "checklist": [
-        "memory/rules.md",
-        "memory/mechanics.md",
-        "memory/probe-checklist.md",
-    ],
-    "tool-first": [
-        "memory/rules.md",
-        "memory/mechanics.md",
-        "memory/probe-tool-first.md",
-    ],
+VARIANTS: dict[str, dict] = {
+    "baseline": {"memory": ["memory/rules.md", "memory/mechanics.md"]},
+    "checklist": {
+        "memory": [
+            "memory/rules.md",
+            "memory/mechanics.md",
+            "memory/probe-checklist.md",
+        ]
+    },
+    "tool-first": {
+        "memory": [
+            "memory/rules.md",
+            "memory/mechanics.md",
+            "memory/probe-tool-first.md",
+        ]
+    },
+    "guardrail": {
+        "memory": ["memory/rules.md", "memory/mechanics.md"],
+        "flags": ["--attack-guard"],
+    },
 }
 
 
-def launch(name: str, memory: list[str], args: argparse.Namespace) -> subprocess.Popen:
+def launch(name: str, variant: dict, args: argparse.Namespace) -> subprocess.Popen:
     argv = [
         sys.executable,
         str(ROOT / "scripts" / "launch_player.py"),
@@ -66,8 +74,9 @@ def launch(name: str, memory: list[str], args: argparse.Namespace) -> subprocess
         args.model,
         "--standalone",
     ]
-    for path in memory:
+    for path in variant.get("memory", []):
         argv.extend(["--memory", path])
+    argv.extend(variant.get("flags", []))
     log_path = ROOT / "runs" / f"{name}.log"
     handle = log_path.open("wb")
     return subprocess.Popen(  # noqa: S603 - fixed argv, no shell
