@@ -218,3 +218,11 @@ Tool calls per 100 decisions (non-end_decision) and mean prompt tokens:
   context effect, not a strategy choice.
 - Mitigations to test: earlier compaction, smaller observations, the
   scratchpad (notes survive compaction), and per-chapter prompts.
+
+## 2026-12-13 - Meta API unblocked; Muse Ember 1.1 via Meta
+- The Meta platform key now returns HTTP 200 (billing fixed). First game:
+  plains 1v1 Hard, seed PLAINH2, rules memory -> **lost** to "Certified
+  Organic Hamster" at decision 16, adherence 6 PASS / 4 FAIL (R1, R3, R6,
+  R11 - 12/12 attacks below the strongest neighbour).
+- Provider works end to end (model "meta/muse-ember-1.1", base
+  https://api.meta.ai/v1); one sample is not a verdict on the model.
