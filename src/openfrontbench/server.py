@@ -16,7 +16,7 @@ import logging
 from contextlib import asynccontextmanager
 from typing import Any, AsyncIterator
 
-from mcp.server.fastmcp import Context, FastMCP
+from mcp.server.fastmcp import Context, FastMCP, Image
 from pydantic import StrictInt
 
 from openfrontbench import pins as _pins
@@ -163,6 +163,16 @@ async def get_grid(ctx: Context, step: StrictInt | str = 12) -> str:
     if size is None:
         raise SessionError("step must be an integer >= 4")
     return json.dumps(await asyncio.to_thread(_session_of(ctx).grid, size))
+
+
+@mcp.tool()
+async def get_map_image(ctx: Context, step: StrictInt | str = 4) -> Image:
+    """Render the ownership map as a PNG image: water dark, neutral land grey, you bright green, tribes red, each nation a distinct colour. Use it to see the shape of the world at a glance (step >= 4, smaller step = more detail)."""
+    size = _coerce_int(step, "step")
+    if size is None or size < 4:
+        raise SessionError("step must be an integer >= 4")
+    data = await asyncio.to_thread(_session_of(ctx).map_image, size)
+    return Image(data=data, format="png")
 
 
 @mcp.tool()

@@ -159,3 +159,21 @@ def test_scratchpad_notes_roundtrip() -> None:
             assert notes[0]["tick"] >= 0
 
     asyncio.run(scenario())
+
+
+def test_map_image_tool_returns_png() -> None:
+    """get_map_image returns real image content a vision model can see."""
+
+    async def scenario() -> None:
+        async with _client() as session:
+            is_err, _ = await _call(session, "start_smoke_game", {})
+            assert is_err is False
+            result = await asyncio.wait_for(
+                session.call_tool("get_map_image", {"step": 12}), 120
+            )
+            assert not result.isError
+            image = result.content[0]
+            assert image.type == "image"
+            assert image.mimeType == "image/png"
+
+    asyncio.run(scenario())

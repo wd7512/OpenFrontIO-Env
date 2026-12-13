@@ -19,6 +19,7 @@ import threading
 from typing import Any, Callable
 
 from openfrontbench.engine import DIFFICULTIES, MAP_NAMES, MAPS, EngineWorker
+from openfrontbench.map_render import render_grid_png
 
 log = logging.getLogger(__name__)
 
@@ -235,6 +236,11 @@ class GameSession:
             assert self._engine is not None
             return self._engine.grid(step=step)
 
+    def map_image(self, step: object = 4) -> bytes:
+        """Render the ownership grid as a PNG for a vision-capable player."""
+        grid = self.grid(step)
+        return render_grid_png(grid)
+
     def add_note(self, text: object) -> dict[str, Any]:
         """Append a short note to the session scratchpad (survives compaction).
 
@@ -411,6 +417,15 @@ class GameSession:
                 )
             estimate["target"] = target
             estimate["percent"] = share
+            max_troops = float(self._snapshot["human"].get("maxTroops") or 0)
+            estimate["max_troops"] = max_troops
+            estimate["reserve_after"] = (
+                float(self._snapshot["human"]["troops"]) - attack_troops
+            )
+            if max_troops > 0:
+                estimate["reserve_fraction_after"] = (
+                    estimate["reserve_after"] / max_troops
+                )
             return estimate
 
     def order_attack(self, target: object, percent: object = 20) -> dict[str, Any]:
@@ -441,6 +456,19 @@ class GameSession:
             self._tick = int(snapshot["tick"])
             payload = self._project("attack-ordered")
             payload["order"] = {"percent": share, "troops": troops}
+            human = self._snapshot["human"]
+            max_troops = float(human.get("maxTroops") or 0)
+            reserve = float(human["troops"]) - troops
+            if max_troops > 0:
+                payload["reserve_after"] = {
+                    "troops": reserve,
+                    "fraction_of_max": reserve / max_troops,
+                }
+                if reserve < 0.3 * max_troops:
+                    payload["warning"] = (
+                        f"low reserve: {reserve:.0f} troops left "
+                        f"({reserve / max_troops:.0%} of max) after this order"
+                    )
             return payload
 
     def run_policy_decision(self) -> dict[str, Any]:
