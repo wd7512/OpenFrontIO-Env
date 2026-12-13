@@ -155,6 +155,22 @@ def main(argv: list[str] | None = None) -> int:
 
     out = Path(args.out) if args.out else REPO_ROOT / "runs" / args.name
     out.mkdir(parents=True, exist_ok=True)
+    (out / "meta.json").write_text(
+        json.dumps(
+            {
+                "map": args.map,
+                "nations": args.nations,
+                "tribes": args.tribes,
+                "difficulty": args.difficulty,
+                "game_id": args.game_id or None,
+                "spawn": args.spawn or None,
+                "model": args.model,
+                "kind": "cli",
+            },
+            indent=1,
+        ),
+        encoding="utf-8",
+    )
     python_bin = sys.executable
     wrapper = REPO_ROOT / "src" / "openfrontbench" / "mcp_scrub_wrapper.py"
     mcp = McpServerSpec(

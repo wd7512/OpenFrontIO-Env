@@ -161,7 +161,15 @@ def discover(runs_dir: Path) -> list[dict[str, Any]]:
         meta = _read_json(run / "meta.json")
         status = _read_json(run / "status.json")
         result = _read_json(run / "live_result.json")
-        if not meta and not result:
+        has_events = (run / "live_events.jsonl").is_file()
+        record = (
+            _read_json(run / "record.json") if (run / "record.json").is_file() else {}
+        )
+        # A CLI game in flight has no live_result.json yet: the replay tape
+        # (flushed every decision) is the live evidence. Events only appear
+        # when the process exits.
+        running = not result and bool(record)
+        if not meta and not result and not has_events and not record:
             continue
         if not meta and result:
             # CLI-launched player run: no daemon, so derive the card from
@@ -201,10 +209,26 @@ def discover(runs_dir: Path) -> list[dict[str, Any]]:
             else []
         )
         event_grid: dict[str, Any] | None = None
-        if not checks or not grids:
+        if not checks or not grids or running:
             event_checks, event_grid = event_artifacts(run)
             if not checks:
                 checks = event_checks
+        if running:
+            last = checks[-1] if checks else {}
+            meta.setdefault("kind", "cli")
+            status = {
+                "tick": record.get("ticks"),
+                "winner": last.get("winner"),
+                "me": {
+                    "tiles": last.get("tiles", 0),
+                    "troops": last.get("troops", 0),
+                    "max": last.get("max", 0),
+                    "gold": last.get("gold", 0),
+                },
+                "decisions": len(checks) or None,
+                "returncode": None,
+                "timed_out": False,
+            }
         decisions, actions = 0, []
         plan = run / "plan.jsonl"
         if plan.is_file():
@@ -227,7 +251,10 @@ def discover(runs_dir: Path) -> list[dict[str, Any]]:
                 "checkpoints": checks,
                 "latest_grid": grids[-1].name if grids else None,
                 "event_grid": event_grid,
-                "mtime": (run / "status.json").stat().st_mtime
+                "running": running,
+                "mtime": (run / "record.json").stat().st_mtime
+                if running
+                else (run / "status.json").stat().st_mtime
                 if (run / "status.json").is_file()
                 else run.stat().st_mtime,
                 "plan_decisions": decisions,
@@ -337,6 +364,10 @@ def run_state(run: dict[str, Any]) -> tuple[str, str]:
             return "win", f"WIN · {winner}"
         return "lost", f"ENDED · {winner}"
     if meta.get("kind") == "cli":
+        if run.get("running"):
+            if time.time() - run["mtime"] < 600:
+                return "live", "LIVE"
+            return "idle", "STOPPED"
         decisions = status.get("decisions") or 0
         if status.get("timed_out"):
             return "failed", "TIMEOUT"
@@ -412,7 +443,21 @@ def resources_strip() -> str:
 
 
 def landing(runs: list[dict[str, Any]]) -> str:
-    cards = "\n".join(run_card(run) for run in runs) or "<p>No runs yet.</p>"
+    live = [run for run in runs if run_state(run)[0] == "live"]
+    done = [run for run in runs if run_state(run)[0] != "live"]
+    wins = sum(1 for run in runs if run_state(run)[0] == "win")
+
+    def section(title: str, subset: list[dict[str, Any]], css: str, detail: str) -> str:
+        cards = "\n".join(run_card(run) for run in subset) or (
+            '<p class="muted">nothing here yet</p>'
+        )
+        return (
+            f'<div class="divider {css}"><span class="divider-title">{title}</span>'
+            f'<span class="divider-detail">{detail}</span>'
+            f'<span class="divider-count">{len(subset)}</span></div>'
+            f'<main class="grid">{cards}</main>'
+        )
+
     ladder = progress_section(load_progress())
     return f"""<!doctype html>
 <html><head><meta charset="utf-8"><title>OpenFront runs</title>
@@ -423,7 +468,8 @@ def landing(runs: list[dict[str, Any]]) -> str:
 <p class="sub">{len(runs)} run(s) · auto-refresh 20s · <a href="/api/runs">api</a></p>
 {resources_strip()}</header>
 {ladder}
-<main class="grid">{cards}</main>
+{section("In progress", live, "live", "games still playing")}
+{section("Completed", done, "done", f"{wins} win(s)")}
 </body></html>"""
 
 
@@ -657,6 +703,17 @@ canvas { width:100%; height:auto; border-radius:8px; background:#0b1220; }
 h2 .button { margin-left:8px; vertical-align:middle; }
 code { background:#0b1220; padding:1px 5px; border-radius:4px; }
 .foot { color:#64748b; font-size:11px; }
+.divider { display:flex; align-items:center; gap:18px; margin:20px 28px 0;
+           padding:16px 24px; border-radius:12px; text-transform:uppercase;
+           letter-spacing:.06em; font-weight:700; }
+.divider.live { background:linear-gradient(90deg,#052e16 0%,#0b1220 70%);
+                border:1px solid #166534; color:#4ade80; }
+.divider.done { background:linear-gradient(90deg,#1e1b4b 0%,#0b1220 70%);
+                border:1px solid #3730a3; color:#a5b4fc; }
+.divider-title { font-size:22px; }
+.divider-detail { font-size:12px; opacity:.75; font-weight:400; text-transform:none;
+                  letter-spacing:0; }
+.divider-count { margin-left:auto; font-size:30px; line-height:1; }
 .resources { display:flex; flex-wrap:wrap; gap:8px; margin:10px 0 0; }
 .res { background:#111a2e; border:1px solid #1e293b; border-radius:8px;
        padding:4px 10px; font-size:12px; color:#94a3b8; }
