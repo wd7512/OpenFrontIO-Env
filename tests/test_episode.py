@@ -131,7 +131,12 @@ def test_lifecycle_over_real_stdio() -> None:
                 # tape samples tiles/troops exactly once per decision.
                 assert payload["decision"] == expected
                 assert payload["tick"] == want_tick
-                assert set(payload["human"]) == {"troops", "gold", "tiles"}
+                assert set(payload["human"]) == {
+                    "troops",
+                    "max_troops",
+                    "gold",
+                    "tiles",
+                }
                 assert payload["in_spawn_phase"] is False
                 assert payload["winner"] is None
 
@@ -281,6 +286,8 @@ def test_overview_is_controlled_human_state_not_engine_internals() -> None:
                 "attacks",
                 "incoming_attacks",
             }
+            # max_troops is engine-derived; pin only that it is a real cap.
+            assert start["human"].pop("max_troops") > START_TROOPS
             assert start["human"] == expected_human
             assert start["nations"] == []
             assert start["attacks"] == []
@@ -291,6 +298,7 @@ def test_overview_is_controlled_human_state_not_engine_internals() -> None:
             is_err, ov_text = await _call(session, "get_overview", {})
             assert is_err is False
             overview = json.loads(ov_text)
+            assert overview["human"].pop("max_troops") > START_TROOPS
             assert overview["human"] == start["human"]
             assert overview["tick"] == start["tick"] == START_TICK
 

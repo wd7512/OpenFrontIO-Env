@@ -246,6 +246,21 @@ class EngineWorker:
             }
         )
 
+    def nation_body(self, nation: object, body: object) -> dict[str, Any]:
+        """Queue one autopilot-body switch for an externally-driven nation.
+
+        ``nation`` is the 0-based nation index (must be ``"external"``);
+        ``body`` is ``"ih"`` (the proven Improved-Hard autopilot, also the
+        default) or ``"p1max"`` (the phase-1 race optimum). The switch rides
+        the same taped order stream as fight orders (reserved 0-troop
+        order), so replays reproduce it bit-for-bit, and it drains on the
+        same later-tick rule before the next autopilot decision.
+        Validated worker-side: only external, alive nations.
+        """
+        return self._request(
+            {"cmd": "nation_body", "nation": nation, "body": body}
+        )
+
     def nation_observe(self, nation: object) -> dict[str, Any]:
         """Return a small read-only observation for one nation.
 

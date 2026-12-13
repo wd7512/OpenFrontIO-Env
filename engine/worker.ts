@@ -14,6 +14,7 @@ import { RecomputeRailClusterExecution } from "../vendor/OpenFrontIO/src/core/ex
 import { WinCheckExecution } from "../vendor/OpenFrontIO/src/core/execution/WinCheckExecution";
 import { ImprovedHardExecution } from "./improvedHardBehavior";
 import {
+  BODY_ORDER_TARGETS,
   EXTERNAL_BEHAVIOR,
   ExternalExecution,
 } from "./externalBehavior";
@@ -1078,6 +1079,56 @@ class EngineSession {
     return this.snapshot("ok");
   }
 
+  nationBody(nation: unknown, body: unknown): Snapshot {
+    // RL sandbox: switch an externally-driven nation's autopilot body.
+    // The switch is queued as a reserved 0-troop body-switch order (see
+    // BODY_ORDER_TARGETS in externalBehavior.ts) and taped into the record,
+    // so replays reproduce the switch through the same drain rule as every
+    // other injection. Fail-closed like nation_order: non-external, dead
+    // and unknown nations are rejected before anything is queued or taped.
+    const game = this.requireGame();
+    if (
+      typeof nation !== "number" ||
+      !Number.isInteger(nation) ||
+      nation < 0 ||
+      nation >= this.nationIDs.length
+    ) {
+      throw new Error(
+        `invalid nation: expected an integer in [0, ${this.nationIDs.length}), got ${JSON.stringify(nation)}`,
+      );
+    }
+    if (this.nationBehaviors[nation] !== EXTERNAL_BEHAVIOR) {
+      throw new Error(
+        `invalid nation: nation ${nation} is ${this.nationBehaviors[nation] ?? "production"}, not external`,
+      );
+    }
+    const targetID = BODY_ORDER_TARGETS[String(body)];
+    if (targetID === undefined) {
+      throw new Error(
+        `invalid body: expected ${Object.keys(BODY_ORDER_TARGETS)
+          .map((name) => JSON.stringify(name))
+          .join(" or ")}, got ${JSON.stringify(body)}`,
+      );
+    }
+    if (!game.player(this.nationIDs[nation]).isAlive()) {
+      throw new Error(`invalid nation: nation ${nation} is not alive`);
+    }
+    const exec = this.externalExecs[nation];
+    if (exec === null || exec === undefined) {
+      throw new Error(`invalid nation: nation ${nation} has no live handle`);
+    }
+    const tick = game.ticks();
+    exec.enqueue({ tick, nation, targetID, troops: 0 });
+    this.externalOrderLog.push({
+      tick,
+      nation,
+      targetID,
+      targetName: `body:${String(body)}`,
+      troops: 0,
+    });
+    return this.snapshot("ok");
+  }
+
   nationObserve(nation: unknown): NationObs {
     // RL sandbox: small read-only observation for one nation (any behavior;
     // observing is side-effect free). Mirrors the snapshot's nation fields
@@ -1896,7 +1947,12 @@ class EngineSession {
         }),
       alliances: player.alliances().map((a) => {
         const other = a.other(player);
-        return { id: this.labelForPlayerID(other.id()), name: other.name() };
+        return {
+          id: this.labelForPlayerID(other.id()),
+          name: other.name(),
+          expires_in: a.expiresAt() - game.ticks(),
+          extension_requested: a.onlyOneAgreedToExtend(),
+        };
       }),
       alliance_requests: {
         incoming: player
@@ -1959,6 +2015,7 @@ class EngineSession {
         name: player.name(),
         smallID: player.smallID(),
         troops: player.troops(),
+        maxTroops: game.config().maxTroops(player),
         gold: player.gold().toString(),
         tiles: player.numTilesOwned(),
         spawnTile:
@@ -1987,6 +2044,7 @@ interface Request {
   ticks?: number;
   nation?: unknown;
   target?: unknown;
+  body?: unknown;
   troops?: unknown;
   attackID?: unknown;
   unitID?: unknown;
@@ -2066,6 +2124,13 @@ async function handle(raw: string): Promise<boolean> {
             request.target,
             request.troops,
           ),
+        });
+        return true;
+      case "nation_body":
+        writeResponse({
+          id,
+          ok: true,
+          result: session.nationBody(request.nation, request.body),
         });
         return true;
       case "nation_observe":

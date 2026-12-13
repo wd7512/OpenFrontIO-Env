@@ -223,6 +223,7 @@ class GameSession:
                 "winner": snapshot.get("winner"),
                 "human": {
                     "troops": human["troops"],
+                    "max_troops": human.get("maxTroops"),
                     "gold": human["gold"],
                     "tiles": human["tiles"],
                 },
@@ -823,7 +824,12 @@ class GameSession:
             for unit in self._snapshot.get("units", [])
         ]
         alliances = [
-            {"id": ally["id"], "name": ally["name"]}
+            {
+                "id": ally["id"],
+                "name": ally["name"],
+                "expires_in": ally.get("expires_in"),
+                "extension_requested": ally.get("extension_requested"),
+            }
             for ally in self._snapshot.get("alliances", [])
         ]
         requests = self._snapshot.get(
@@ -851,6 +857,7 @@ class GameSession:
                 "id": "human-1",
                 "name": human["name"],
                 "troops": human["troops"],
+                "max_troops": human.get("maxTroops"),
                 "gold": human["gold"],
                 "tiles": human["tiles"],
                 "spawn": human["spawnTile"],
