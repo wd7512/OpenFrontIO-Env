@@ -545,6 +545,12 @@ class GameSession:
                         f"low reserve: {reserve:.0f} troops left "
                         f"({reserve / max_troops:.0%} of max) after this order"
                     )
+                safe = int(payload["human"].get("safe_attack_percent") or 0)
+                if share > safe:
+                    payload["safe_percent_warning"] = (
+                        f"{share}% exceeds the safe {safe}% "
+                        "(25% reserve / strongest neighbour)"
+                    )
                 if neighbour > 0 and reserve < neighbour:
                     payload["neighbour_warning"] = (
                         f"after this order you have {reserve:.0f} troops but the "
@@ -1124,6 +1130,14 @@ class GameSession:
             {"id": ban["id"], "name": ban["name"]}
             for ban in self._snapshot.get("embargoes", [])
         ]
+        human_troops = float(human["troops"])
+        human_max = float(human.get("maxTroops") or 0)
+        reserve_floor = max(0.25 * human_max, self._strongest_neighbour_troops())
+        safe_percent = (
+            max(0, min(100, int((human_troops - reserve_floor) / human_troops * 100)))
+            if human_troops > 0
+            else 0
+        )
         return {
             "status": status,
             "scenario": self._scenario,
@@ -1142,6 +1156,11 @@ class GameSession:
                 "max_troops": human.get("maxTroops"),
                 "alive": human.get("alive", True),
                 "neutral_border": human.get("neutralBorder", False),
+                "build_sites": human.get("buildSites", {}),
+                # Largest slider that keeps 25% max and stays above the
+                # strongest bordering neighbour: a deterministic constraint
+                # the LLM can choose to respect.
+                "safe_attack_percent": safe_percent,
                 "gold": human["gold"],
                 "tiles": human["tiles"],
                 "spawn": human["spawnTile"],

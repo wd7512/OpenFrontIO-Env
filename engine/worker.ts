@@ -277,6 +277,7 @@ interface Snapshot {
     maxTroops: number;
     alive: boolean;
     neutralBorder: boolean;
+    buildSites: Record<string, { x: number; y: number }[]>;
     gold: string;
     tiles: number;
     spawnTile: { x: number; y: number } | null;
@@ -1885,8 +1886,34 @@ class EngineSession {
     const player = game.player(this.humanID);
     this.refreshTribeIDs(game);
     const spawnTile = player.spawnTile();
-    const winner = game.getWinner();
-    const winnerName =
+    // Where can the human actually build? The LLM knows it wants a port
+    // but not which owned tile is coastal, so expose valid coordinates.
+    const sampled: TileRef[] = [];
+    const shores: TileRef[] = [];
+    let seen = 0;
+    for (const tile of player.tiles()) {
+      seen++;
+      if (seen % 25 === 0 && sampled.length < 160) sampled.push(tile);
+      if (shores.length < 120 && game.isShore(tile)) shores.push(tile);
+      if (sampled.length >= 160 && shores.length >= 120) break;
+    }
+    const sitesFor = (unit: UnitType, tiles: TileRef[]) => {
+      const sites: { x: number; y: number }[] = [];
+      for (const tile of tiles) {
+        if (sites.length >= 3) break;
+        if (player.canBuild(unit, tile) !== false) {
+          sites.push({ x: game.x(tile), y: game.y(tile) });
+        }
+      }
+      return sites;
+    };
+    const buildSites = {
+      city: sitesFor(UnitType.City, sampled),
+      port: sitesFor(UnitType.Port, shores.length > 0 ? shores : sampled),
+      "defense-post": sitesFor(UnitType.DefensePost, sampled),
+      "missile-silo": sitesFor(UnitType.MissileSilo, sampled),
+    };
+    const winner = game.getWinner();    const winnerName =
       winner === null
         ? null
         : typeof winner === "string"
@@ -2056,6 +2083,7 @@ class EngineSession {
               (n) => game.isLand(n) && game.owner(n) === game.terraNullius(),
             ),
         ),
+        buildSites,
         gold: player.gold().toString(),
         tiles: player.numTilesOwned(),
         spawnTile:

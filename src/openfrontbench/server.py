@@ -155,7 +155,7 @@ async def start_solo_game(
 
 @mcp.tool()
 async def get_overview(ctx: Context) -> str:
-    """Current controlled human state; a pure query that never advances the simulation. Nation entries include relation (Hostile/Distrustful/Neutral/Friendly) and betrayals (a betrayer fights at a debuff); human.neutral_border says whether an expand order can still do anything."""
+    """Current controlled human state; a pure query that never advances the simulation. Nation entries include relation (Hostile/Distrustful/Neutral/Friendly) and betrayals (a betrayer fights at a debuff); human.neutral_border says whether an expand order can still do anything, and human.build_sites gives valid (x,y) tiles for city/port/defense-post/missile-silo builds (a port needs a coastal owned tile - this is where to find one)."""
     return json.dumps(await asyncio.to_thread(_session_of(ctx).overview))
 
 

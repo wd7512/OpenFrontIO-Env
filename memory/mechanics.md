@@ -14,6 +14,8 @@
 - Player combat per tile: `0.36*mag*clamp(D/A,0.6,2) + 0.0052*mag*(D/T)`.
   Pinning the loss floor needs `A >= 1.667 * D` (D = defender troops).
 - Cities: cost `min(1M, 2^n * 125k)` gold, +250k max troops per level.
+- Ports need a coastal owned tile; `build_sites` in the overview lists valid
+  coordinates for city/port/defense-post/missile-silo so you never guess.
 - Alliances expire; both sides must agree to extend
   (`alliance_extend`). `expires_in` and `extension_requested` are in the
   observation.
