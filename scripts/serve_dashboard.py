@@ -326,27 +326,29 @@ def replay_section(run: dict[str, Any]) -> str:
             "server assigns route ids on its next refresh "
             "(runs/route_ids.json).</p></section>"
         )
+    if str(run["meta"].get("map")) == "plains":
+        # The plains test fixture is not a client map (the tape records it
+        # as Asia), so the real client always desyncs on it. Don't send the
+        # user into a red error box.
+        return (
+            '<section class="panel"><h2>Replay</h2>'
+            '<p class="muted">This run was played on the plains test fixture, '
+            "which is not a map in the real client (the tape records it as "
+            "Asia), so a faithful client replay is impossible. World / "
+            "Britannia / Europe runs replay in the real client.</p></section>"
+        )
     url = f"http://localhost:{CLIENT_PORT}/w0/game/{route}?spectate"
     link = f'<a class="button" href="{url}" target="_blank" rel="noopener">open ↗</a>'
-    fixture_warning = ""
-    if str(run["meta"].get("map")) == "plains":
-        fixture_warning = (
-            '<p class="muted">Heads-up: the plains test fixture is not a real '
-            "client map (the tape records it as Asia), so the client replay "
-            "will show a desync. World/Britannia/Europe runs replay faithfully."
-            "</p>"
-        )
     if not port_open(CLIENT_PORT):
         return (
             f'<section class="panel"><h2>Replay {link}</h2>'
             f'<p class="muted">The real client is not running on port '
             f"{CLIENT_PORT} right now - start it with "
             f"<code>SKIP_BROWSER_OPEN=true npm run start:client</code> in "
-            f"vendor/OpenFrontIO.</p>{fixture_warning}</section>"
+            f"vendor/OpenFrontIO.</p></section>"
         )
     return (
         f'<section class="panel"><h2>Replay {link}</h2>'
-        f"{fixture_warning}"
         f'<iframe class="replay" src="{url}" title="real client replay" '
         f'loading="lazy"></iframe></section>'
     )
