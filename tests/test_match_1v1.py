@@ -106,6 +106,8 @@ def test_1v1_lifecycle_through_tools() -> None:
                 "immune",
                 "borders_human",
                 "incoming_troops",
+                "relation",
+                "betrayals",
             }
 
             is_err, text = await _call(session, "close_game", {})
@@ -153,6 +155,8 @@ def test_britannia_solo_default_through_tools() -> None:
                 "immune",
                 "borders_human",
                 "incoming_troops",
+                "relation",
+                "betrayals",
             }
             home_tiles = started["human"]["tiles"]
 
