@@ -499,8 +499,53 @@ def cached_rule_report(run: dict[str, Any]) -> dict[str, Any] | None:
     return report
 
 
+_TOKEN_CACHE: dict[str, tuple[float, dict[str, int]]] = {}
+
+
+def token_usage(run: dict[str, Any]) -> dict[str, int]:
+    """Prompt/completion/cache tokens summed from a run's event stream."""
+    cached = _TOKEN_CACHE.get(run["name"])
+    if cached and cached[0] == run["mtime"]:
+        return cached[1]
+    totals = {"input": 0, "output": 0, "cache_read": 0, "cache_write": 0}
+    path = RUNS_DIR / run["name"] / "live_events.jsonl"
+    if path.is_file():
+        for line in path.read_text(encoding="utf-8").splitlines():
+            try:
+                event = json.loads(line)
+            except ValueError:
+                continue
+            if event.get("type") != "step_finish":
+                continue
+            tokens = (event.get("part") or {}).get("tokens") or {}
+            totals["input"] += int(tokens.get("input") or 0)
+            totals["output"] += int(tokens.get("output") or 0)
+            cache = tokens.get("cache") or {}
+            totals["cache_read"] += int(cache.get("read") or 0)
+            totals["cache_write"] += int(cache.get("write") or 0)
+    _TOKEN_CACHE[run["name"]] = (run["mtime"], totals)
+    return totals
+
+
 def model_of(run: dict[str, Any]) -> str:
     return str(run["meta"].get("model") or "unknown").split("/")[-1]
+
+
+def summary_row(model: str, data: dict[str, Any]) -> str:
+    win_rate = f"{data['wins'] / data['runs']:.0%}" if data["runs"] else "-"
+    judged = data["pass"] + data["fail"]
+    adherence = (
+        f"<b>{data['pass'] / judged:.0%}</b> <small>({data['pass']}/{judged})</small>"
+        if judged
+        else "-"
+    )
+    return (
+        f"<tr><th>{html.escape(model)}</th><td>{data['runs']}</td>"
+        f"<td>{data['wins']}</td><td>{win_rate}</td><td>{adherence}</td>"
+        f"<td>{_fmt(data['input'])}</td><td>{_fmt(data['output'])}</td>"
+        f"<td>{_fmt(data['cache_read'])}</td>"
+        f"<td>{_fmt(data['cache_write'])}</td></tr>"
+    )
 
 
 def adherence_page(runs: list[dict[str, Any]]) -> str:
@@ -511,14 +556,29 @@ def adherence_page(runs: list[dict[str, Any]]) -> str:
         rule: {model: {"PASS": 0, "FAIL": 0, "N/A": 0} for model in models}
         for rule in rules
     }
-    outcomes = {model: {"runs": 0, "wins": 0} for model in models}
+    outcomes: dict[str, dict[str, Any]] = {
+        model: {
+            "runs": 0,
+            "wins": 0,
+            "pass": 0,
+            "fail": 0,
+            "input": 0,
+            "output": 0,
+            "cache_read": 0,
+            "cache_write": 0,
+        }
+        for model in models
+    }
     scored = 0
     for run in runs:
+        model = model_of(run)
+        tokens = token_usage(run)
+        for key in ("input", "output", "cache_read", "cache_write"):
+            outcomes[model][key] += tokens.get(key, 0)
         report = cached_rule_report(run)
         if not report:
             continue
         scored += 1
-        model = model_of(run)
         outcomes[model]["runs"] += 1
         if run_state(run)[0] == "win":
             outcomes[model]["wins"] += 1
@@ -527,6 +587,10 @@ def adherence_page(runs: list[dict[str, Any]]) -> str:
             status = str(row.get("status"))
             if rule in cells and status in cells[rule][model]:
                 cells[rule][model][status] += 1
+                if status == "PASS":
+                    outcomes[model]["pass"] += 1
+                elif status == "FAIL":
+                    outcomes[model]["fail"] += 1
     header = "".join(f"<th>{html.escape(model)}</th>" for model in models)
     body = ""
     for rule in rules:
@@ -545,11 +609,9 @@ def adherence_page(runs: list[dict[str, Any]]) -> str:
             )
         body += f"<tr><th>{rule}</th>{tds}</tr>"
     summary = "".join(
-        f"<tr><th>{html.escape(model)}</th><td>{data['runs']}</td>"
-        f"<td>{data['wins']}</td>"
-        f"<td>{data['wins'] / data['runs']:.0%}</td></tr>"
+        summary_row(model, data)
         for model, data in outcomes.items()
-        if data["runs"]
+        if data["runs"] or data["input"]
     )
     return f"""<!doctype html>
 <html><head><meta charset="utf-8"><title>Adherence</title>
@@ -567,7 +629,9 @@ are rules a run could not measure (e.g. no overview before an order)</p></header
 </section>
 <section class="panel">
 <h2>Outcomes by model</h2>
-<table><thead><tr><th>model</th><th>runs</th><th>wins</th><th>win rate</th></tr></thead>
+<table><thead><tr><th>model</th><th>runs</th><th>wins</th><th>win rate</th>
+<th>adherence</th><th>input tok</th><th>output tok</th><th>cache read</th>
+<th>cache write</th></tr></thead>
 <tbody>{summary}</tbody></table>
 </section>
 </main></body></html>"""
