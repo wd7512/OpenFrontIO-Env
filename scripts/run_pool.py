@@ -73,6 +73,7 @@ SCENARIOS: list[dict[str, object]] = [
 
 
 ACTIVE_SCENARIOS = SCENARIOS
+SPAWNS: list[str] = [""]
 
 
 def alive(pid: int | None) -> bool:
@@ -145,6 +146,7 @@ def launch(slot: str, model: str, state: dict) -> tuple[int, str]:
     state["seed"] = int(state.get("seed", 0)) + 1
     seed = f"POOL{zlib.crc32(model.encode()) % 1000:03d}{state['seed']:04d}"
     scenario = ACTIVE_SCENARIOS[(state["seed"] + len(slot)) % len(ACTIVE_SCENARIOS)]
+    spawn = SPAWNS[(state["seed"] + len(slot)) % len(SPAWNS)]
     name = f"pool-{slot}-{int(time.time())}"
     argv = [
         sys.executable,
@@ -170,6 +172,8 @@ def launch(slot: str, model: str, state: dict) -> tuple[int, str]:
         "--standalone",
         *MEMORY,
     ]
+    if spawn:
+        argv.extend(["--spawn", spawn])
     POOL.mkdir(parents=True, exist_ok=True)
     log_file = POOL / f"{name}.log"
     handle = log_file.open("ab")
@@ -210,6 +214,18 @@ def main(argv: list[str] | None = None) -> int:
         help="UTC ISO deadline (the pool stops itself then)",
     )
     parser.add_argument(
+        "--spawn",
+        action="append",
+        default=None,
+        help="repeatable spawn x,y for target games (rotates across launches)",
+    )
+    parser.add_argument(
+        "--target-tribes",
+        type=int,
+        default=None,
+        help="override the tribe count of the target scenario",
+    )
+    parser.add_argument(
         "--pin-target",
         action="store_true",
         help="run only the World/Hard/50-nation/400-tribe scenario",
@@ -225,7 +241,13 @@ def main(argv: list[str] | None = None) -> int:
             logging.StreamHandler(),
         ],
     )
-    global ACTIVE_SCENARIOS
+    global ACTIVE_SCENARIOS, SPAWNS
+    if args.spawn:
+        SPAWNS = args.spawn
+    if args.target_tribes is not None:
+        target = dict(SCENARIOS[-1])
+        target["tribes"] = args.target_tribes
+        SCENARIOS[-1] = target
     if args.pin_target:
         ACTIVE_SCENARIOS = [SCENARIOS[-1]]
     deadline = (

@@ -203,3 +203,18 @@ All 50/400 runs fail the same way, earliest deaths worst:
   one rule that separates wins from losses (82% vs 39% pass); R1/R11 are
   violated by everyone, so prose alone does not change them - only
   tool-level feedback does. The pool is now pinned to this scenario.
+
+## 2026-12-13 - context degradation: action rate collapses as context grows
+Tool calls per 100 decisions (non-end_decision) and mean prompt tokens:
+| run | dec 0-99 | 100-199 | 200-299 | 300-399 |
+|---|---|---|---|---|
+| world-10-easy-c400 | 109 calls / 99k tok | 42 / 223k | 15 / 280k | 2 / 302k |
+| world-10-easy-b | 157 / 133k | 79 / 375k | 20 / 519k | - |
+| world-20-medium | 121 / 158k | 89 / 436k | 16 / 593k | - |
+| world-30-100-hard | 117 / 207k | 34 / 446k | 7 / 515k | 2 / 527k |
+| pool-hy4-2 (400 dec) | 155 / 130k | 55 / 294k | 3 / 383k | 1 / 402k |
+- The model does not get worse at individual calls; it makes fewer and
+  fewer calls, eventually only end_decision. Late-game passivity is a
+  context effect, not a strategy choice.
+- Mitigations to test: earlier compaction, smaller observations, the
+  scratchpad (notes survive compaction), and per-chapter prompts.
