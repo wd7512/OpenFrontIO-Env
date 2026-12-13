@@ -23,7 +23,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "scripts"))
 
-from check_rules import load_run, report  # noqa: E402
+from check_rules import Run, load_run, report  # noqa: E402
 
 VARIANTS: dict[str, dict] = {
     "baseline": {"memory": ["memory/rules.md", "memory/mechanics.md"]},
@@ -88,8 +88,19 @@ def launch(name: str, variant: dict, args: argparse.Namespace) -> subprocess.Pop
     )
 
 
-def score(prefix: str, replicates: int) -> dict:
+def _rate(rep: dict) -> float:
+    passed = rep["summary"].get("PASS", 0)
+    failed = rep["summary"].get("FAIL", 0)
+    judged = passed + failed
+    return passed / judged if judged else 0.0
+
+
+def score(prefix: str, replicates: int, window: int) -> dict:
+    """Aggregate a variant. The windowed rate controls for game length: a run
+    that dies early must not look more adherent just because it skipped the
+    late decisions where adherence collapses."""
     adherence = []
+    windowed = []
     decisions = []
     best_tiles = 0
     wins = 0
@@ -97,11 +108,19 @@ def score(prefix: str, replicates: int) -> dict:
         run = load_run(ROOT / "runs" / f"{prefix}{index}")
         if run is None:
             continue
-        rep = report(run)
-        passed = rep["summary"].get("PASS", 0)
-        failed = rep["summary"].get("FAIL", 0)
-        judged = passed + failed
-        adherence.append(passed / judged if judged else 0.0)
+        adherence.append(_rate(report(run)))
+        if window > 0:
+            cut = Run(
+                run.name,
+                [o for o in run.orders if o.decision <= window],
+                [c for c in run.checkpoints if c.decision <= window],
+                run.meta,
+                run.winner,
+                run.source,
+            )
+            windowed.append(_rate(report(cut)))
+        else:
+            windowed.append(adherence[-1])
         decisions.append(len(run.checkpoints))
         tiles = run.checkpoints[-1].tiles if run.checkpoints else 0
         best_tiles = max(best_tiles, tiles)
@@ -111,6 +130,7 @@ def score(prefix: str, replicates: int) -> dict:
         "runs": len(adherence),
         "wins": wins,
         "adherence": sum(adherence) / len(adherence) if adherence else 0.0,
+        "windowed": sum(windowed) / len(windowed) if windowed else 0.0,
         "decisions": sum(decisions) / len(decisions) if decisions else 0.0,
         "best_tiles": best_tiles,
     }
@@ -128,6 +148,12 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--model", default="meta/muse-ember-1.1")
     parser.add_argument("--max-decisions", type=int, default=120)
     parser.add_argument("--timeout", type=float, default=2400)
+    parser.add_argument(
+        "--window",
+        type=int,
+        default=50,
+        help="decisions used for the length-controlled adherence rate",
+    )
     args = parser.parse_args(argv)
 
     stamp = time.strftime("%H%M%S")
@@ -142,13 +168,13 @@ def main(argv: list[str] | None = None) -> int:
     print(f"launched {len(procs)} probes ({', '.join(names)}); waiting...")
     for _, _, proc in procs:
         proc.wait()
-    print("\nvariant        runs  wins  adherence  mean_decisions  best_tiles")
+    print("\nvariant        runs  wins  adherence  first-N  mean_decisions  best_tiles")
     for variant in names:
-        result = score(f"probe-{variant}-{stamp}-", args.replicates)
+        result = score(f"probe-{variant}-{stamp}-", args.replicates, args.window)
         print(
             f"{variant:<14} {result['runs']:>4} {result['wins']:>5} "
-            f"{result['adherence']:>9.0%} {result['decisions']:>15.1f} "
-            f"{result['best_tiles']:>10}"
+            f"{result['adherence']:>9.0%} {result['windowed']:>8.0%} "
+            f"{result['decisions']:>15.1f} {result['best_tiles']:>10}"
         )
     return 0
 
