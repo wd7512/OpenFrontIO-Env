@@ -246,6 +246,7 @@ def discover(runs_dir: Path) -> list[dict[str, Any]]:
             {
                 "name": run.name,
                 "has_record": (run / "record.json").is_file(),
+                "rule_report": _read_json(run / "rule_report.json") or None,
                 "meta": meta,
                 "status": status,
                 "checkpoints": checks,
@@ -544,6 +545,32 @@ def me_or(status: dict[str, Any], key: str) -> Any:
     return (status.get("me") or {}).get(key, 0)
 
 
+def rules_panel(report: dict[str, Any] | None) -> str:
+    if not report:
+        return (
+            '<section class="panel"><h2>Rule adherence</h2>'
+            '<p class="muted">Not scored yet - run '
+            "<code>uv run python scripts/check_rules.py --run runs/&lt;name&gt;</code>."
+            "</p></section>"
+        )
+    rows = "".join(
+        f"<tr><td>{html.escape(str(r.get('rule')))}</td>"
+        f'<td class="st {html.escape(str(r.get("status")).lower())}">'
+        f"{html.escape(str(r.get('status')))}</td>"
+        f"<td>{html.escape(str(r.get('evidence')))}</td></tr>"
+        for r in report.get("rules", [])
+    )
+    summary = report.get("summary") or {}
+    chips = " ".join(
+        f'<span class="badge {key.lower()}">{key} {value}</span>'
+        for key, value in summary.items()
+    )
+    return f"""
+    <section class="panel"><h2>Rule adherence {chips}</h2>
+    <table><thead><tr><th>rule</th><th>status</th><th>evidence</th></tr></thead>
+    <tbody>{rows}</tbody></table></section>"""
+
+
 def actions_panel(actions: list[dict[str, Any]]) -> str:
     if not actions:
         return ""
@@ -610,6 +637,7 @@ def run_page(run: dict[str, Any]) -> str:
 {f'<canvas id="map" width="1000" height="500"></canvas><script>{grid_setup}</script>' if grid_setup else '<p class="muted">No ownership map was captured for this run.</p>'}
 </section>
 {replay_section(run)}
+{rules_panel(run.get("rule_report"))}
 {actions_panel(run.get("actions", []))}
 <section class="panel">
 <h2>Checkpoints</h2>
@@ -691,6 +719,10 @@ a { color: #93c5fd; text-decoration: none; }
 .badge.lost { background:#450a0a; color:#f87171; border:1px solid #7f1d1d; }
 .badge.failed { background:#451a03; color:#fb923c; border:1px solid #7c2d12; }
 .badge.idle { background:#1e293b; color:#94a3b8; border:1px solid #334155; }
+.badge.pass { background:#052e16; color:#4ade80; border:1px solid #166534; }
+.badge.fail { background:#450a0a; color:#f87171; border:1px solid #7f1d1d; }
+.badge.n\/a { background:#1e293b; color:#94a3b8; border:1px solid #334155; }
+td.st.pass { color:#4ade80; } td.st.fail { color:#f87171; } td.st.n\/a { color:#94a3b8; }
 main.panel, section.panel { background:#111a2e; border:1px solid #1e293b; border-radius:12px;
         padding:18px; margin:0 28px 18px; }
 table { width:100%; border-collapse:collapse; font-size:12px; }

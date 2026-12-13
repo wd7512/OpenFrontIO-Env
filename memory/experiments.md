@@ -125,3 +125,13 @@
 - Attempt 2 (same seed, + alive field, + endgame-plan memory): 74,802 tiles
   at decision 195, not eliminated, no winner. Different sample; survival
   improved but the tile count at the same stage does not (variance dominates).
+
+## 2026-12-13 - FIRST WORLD WIN: World 10 Easy (seed WORLD10E)
+- CLI+MCP DeepSeek v4.1 Flash: **winner Agent at decision 231**, 528,858
+  tiles = 81.2% of World land, 8.89M troops.
+- Matched A/B: the same seed earlier stalled at 150,529 tiles for ~160
+  decisions (unlisted boat spam) and ended at 96k. The only harness change
+  between them: `stall_hint` + unlisted-boat warning + the stop rule in
+  memory. One sample, but a clean same-world contrast.
+- Rule adherence for this run (check_rules): 1 PASS / 9 FAIL - it still
+  broke reserve and boat rules; the win came from volume, not discipline.

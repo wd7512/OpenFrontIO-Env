@@ -51,9 +51,9 @@
    "difficulty": "easy",
    "nations": 10,
    "tribes": 0,
-   "status": "active",
-   "evidence": "runs/cli-world-10-easy",
-   "note": "250-decision cap hit at tick 12,503 with 395,634 tiles (60.7% of land) and 8.16M troops; no winner yet. Rerun with 400-decision cap launched (same seed WORLD10E)."
+   "status": "done",
+   "evidence": "runs/cli-world-10-easy-c400-r2",
+   "note": "WON: Agent victory on seed WORLD10E at decision 231 (A/B: same seed stalled at 150k before the stall detector/boat warning)"
   },
   {
    "id": "world-20-medium",
