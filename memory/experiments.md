@@ -101,3 +101,12 @@
 - 300 decisions (tick 15,003), 27,618 tiles, 1.02M troops, no winner.
 - Small but alive at the cap - the only World/Hard run so far that was not
   eliminated.
+
+## 2026-12-13 - World 50/400 Hard, Antarctica spawn: alive at self-stop
+- Seed WORLD50J, spawn 1280,975. 122 decisions (tick 6,103), 31,993 tiles,
+  max troops 2.61M, not eliminated; the player stopped itself citing an
+  exhausted reasoning budget (context peaked at 365,812 prompt tokens).
+- Better survival than the random-spawn baselines (dead at decisions 25/30):
+  isolated spawn + two alliances + city upgrades kept it alive. It then broke
+  an alliance, peaked at 40,266 tiles (top-4) and got dogpiled.
+- Leaders at that tick: Indonesia ~73k, Japan ~67k, Russia ~65k.
