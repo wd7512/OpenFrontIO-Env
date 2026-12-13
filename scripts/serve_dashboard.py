@@ -674,7 +674,7 @@ def landing(runs: list[dict[str, Any]]) -> str:
             f'<button data-block="{css}" data-dir="desc" class="dir">↓</button>'
             f"</label>"
             f"{extra}"
-            f'<span class="divider-count">{len(subset)}</span></div>'
+            f'<span class="divider-count" data-block="{css}">{len(subset)}</span></div>'
             f'<main class="grid" data-block="{css}">{cards}</main>'
         )
 
@@ -895,10 +895,15 @@ function sortBlock(block) {
 const hideEmpty = document.getElementById('hide-empty');
 function applyEmptyFilter() {
   const on = hideEmpty ? hideEmpty.checked : false;
+  let shown = 0;
   document.querySelectorAll('main.grid[data-block="done"] .card').forEach((card) => {
     const tick = Number(card.dataset.tick || 0);
-    card.style.display = on && tick === 0 ? 'none' : '';
+    const hide = on && tick === 0;
+    card.style.display = hide ? 'none' : '';
+    if (!hide) shown += 1;
   });
+  const counter = document.querySelector('.divider-count[data-block="done"]');
+  if (counter) counter.textContent = String(shown);
 }
 if (hideEmpty) {
   hideEmpty.addEventListener('change', applyEmptyFilter);
