@@ -22,7 +22,42 @@ from openfrontbench.engine import DIFFICULTIES, MAP_NAMES, MAPS, EngineWorker
 
 log = logging.getLogger(__name__)
 
+
+def attack_estimate(
+    defender_troops: float,
+    defender_tiles: int,
+    attack_troops: float,
+    mag: float = 80.0,
+    tribe: bool = False,
+) -> dict[str, float | bool]:
+    """Deterministic combat estimate from the pinned engine formulas.
+
+    ``mag`` is the terrain attacker-loss magnitude (80 plains, 100 highland,
+    120 mountain); tribes take a 0.7 multiplier on the defender side. The
+    first term uses ``clamp(D/A, 0.6, 2)`` exactly as ``Config.attackLogic``.
+    """
+    tiles = max(int(defender_tiles), 1)
+    ratio = (
+        min(2.0, max(0.6, defender_troops / attack_troops)) if attack_troops else 2.0
+    )
+    effective_mag = mag * (0.7 if tribe else 1.0)
+    per_tile = 0.36 * mag * ratio + 0.0052 * effective_mag * (defender_troops / tiles)
+    opener = 1.667 * defender_troops
+    erasure = 0.288 * mag * tiles + 0.0052 * effective_mag * defender_troops
+    return {
+        "defender_troops": defender_troops,
+        "defender_tiles": tiles,
+        "density": defender_troops / tiles,
+        "attack_troops": attack_troops,
+        "pins_loss_floor": attack_troops >= opener,
+        "min_opener": opener,
+        "loss_per_tile": per_tile,
+        "erasure_troops": erasure,
+    }
+
+
 SMOKE_SCENARIO = "plains-human-smoke"
+
 SMOKE_LABEL = "single-human-smoke"
 MATCH_SCENARIO = "plains-1v1-nation"
 MATCH_LABEL = "human-vs-nation"
@@ -265,6 +300,66 @@ class GameSession:
         """
         assert self._snapshot is not None
         return self._snapshot["human"]["troops"] * percent / 100.0
+
+    def calculate_attack(self, target: object, percent: object = 40) -> dict[str, Any]:
+        """Deterministic attack estimate for one target (no game mutation).
+
+        Re-expresses the pinned engine's combat formulas over the live
+        observation: target troops/tiles/density, the troops a slider value
+        sends, whether ``A >= 1.667*D`` pins the cheapest loss regime, the
+        estimated loss per captured tile and the troop cost to erase the
+        target. ``target="expand"`` only reports the troops the slider sends
+        (neutral terrain cost is not visible to the agent).
+        """
+        with self._lock:
+            self._require_running()
+            assert self._snapshot is not None
+            share = self._check_percent(percent)
+            attack_troops = self._attack_troops(share)
+            if target == "expand":
+                return {
+                    "target": "expand",
+                    "percent": share,
+                    "attack_troops": attack_troops,
+                }
+            if not isinstance(target, str) or target not in self._valid_targets():
+                raise SessionError(
+                    f'target must be "expand" or one of {self._valid_targets()}, '
+                    f"got {target!r}"
+                )
+            estimate: dict[str, Any] | None = None
+            if target.startswith("nation-"):
+                index = int(target.split("-")[1]) - 1
+                nation = self._snapshot.get("nations", [])[index]
+                if not nation.get("alive", True):
+                    raise SessionError(f"{target} is not alive")
+                estimate = dict(
+                    attack_estimate(
+                        float(nation["troops"]), int(nation["tiles"]), attack_troops
+                    )
+                )
+            else:
+                tribe = next(
+                    (
+                        t
+                        for t in self._snapshot.get("tribe_list", [])
+                        if t["id"] == target
+                    ),
+                    None,
+                )
+                if tribe is None or not tribe.get("alive", True):
+                    raise SessionError(f"{target} is not alive")
+                estimate = dict(
+                    attack_estimate(
+                        float(tribe["troops"]),
+                        int(tribe["tiles"]),
+                        attack_troops,
+                        tribe=True,
+                    )
+                )
+            estimate["target"] = target
+            estimate["percent"] = share
+            return estimate
 
     def order_attack(self, target: object, percent: object = 20) -> dict[str, Any]:
         """Order the human to expand or attack, then project the result.

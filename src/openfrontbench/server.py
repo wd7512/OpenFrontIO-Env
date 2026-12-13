@@ -164,6 +164,19 @@ async def end_decision(ctx: Context, decision: StrictInt | str | None = None) ->
 
 
 @mcp.tool()
+async def calculate_attack(
+    ctx: Context, target: str, percent: StrictInt | str = 40
+) -> str:
+    """Deterministic attack estimate for a target (no game mutation): target troops/tiles/density, the troops the slider sends, whether A >= 1.667*D pins the cheapest loss regime, loss per tile and erasure cost. target is "expand", "nation-N" or "tribe-N"."""
+    share = _coerce_int(percent, "percent")
+    if share is None:
+        raise SessionError("percent must be an integer in [1, 100]")
+    return json.dumps(
+        await asyncio.to_thread(_session_of(ctx).calculate_attack, target, share)
+    )
+
+
+@mcp.tool()
 async def order_attack(ctx: Context, target: str, percent: StrictInt | str = 20) -> str:
     """Order the human to expand or attack with a percent of current troops — the same attack slider a human uses (1-100, default 20). Target "expand" (adjacent neutral land), "nation-N" or "tribe-N". Size the percent from get_overview (target troops/tiles, your troops): production combat math is what decides the exchange. Production rules (immunity, shared border) decide whether the order lands; the next snapshot shows the result."""
     share = _coerce_int(percent, "percent")
