@@ -485,6 +485,94 @@ def resources_strip() -> str:
     </div>"""
 
 
+_REPORT_CACHE: dict[str, tuple[float, dict[str, Any] | None]] = {}
+
+
+def cached_rule_report(run: dict[str, Any]) -> dict[str, Any] | None:
+    """Rule report for one run, cached by its newest artifact mtime."""
+    key = run["name"]
+    cached = _REPORT_CACHE.get(key)
+    if cached and cached[0] == run["mtime"]:
+        return cached[1]
+    report = run.get("rule_report") or compute_rule_report(key)
+    _REPORT_CACHE[key] = (run["mtime"], report)
+    return report
+
+
+def model_of(run: dict[str, Any]) -> str:
+    return str(run["meta"].get("model") or "unknown").split("/")[-1]
+
+
+def adherence_page(runs: list[dict[str, Any]]) -> str:
+    """Aggregate rule adherence across runs, per rule and per model."""
+    models = sorted({model_of(run) for run in runs})
+    rules = [f"R{index}" for index in range(1, 12)]
+    cells: dict[str, dict[str, dict[str, int]]] = {
+        rule: {model: {"PASS": 0, "FAIL": 0, "N/A": 0} for model in models}
+        for rule in rules
+    }
+    outcomes = {model: {"runs": 0, "wins": 0} for model in models}
+    scored = 0
+    for run in runs:
+        report = cached_rule_report(run)
+        if not report:
+            continue
+        scored += 1
+        model = model_of(run)
+        outcomes[model]["runs"] += 1
+        if run_state(run)[0] == "win":
+            outcomes[model]["wins"] += 1
+        for row in report.get("rules", []):
+            rule = str(row.get("rule"))
+            status = str(row.get("status"))
+            if rule in cells and status in cells[rule][model]:
+                cells[rule][model][status] += 1
+    header = "".join(f"<th>{html.escape(model)}</th>" for model in models)
+    body = ""
+    for rule in rules:
+        tds = ""
+        for model in models:
+            cell = cells[rule][model]
+            total = cell["PASS"] + cell["FAIL"]
+            if total == 0:
+                tds += f'<td class="na">- <small>({cell["N/A"]} n/a)</small></td>'
+                continue
+            rate = cell["PASS"] / total
+            css = "good" if rate >= 0.66 else "mid" if rate >= 0.33 else "bad"
+            tds += (
+                f'<td class="{css}">{cell["PASS"]}/{total} '
+                f"<small>{rate:.0%}</small></td>"
+            )
+        body += f"<tr><th>{rule}</th>{tds}</tr>"
+    summary = "".join(
+        f"<tr><th>{html.escape(model)}</th><td>{data['runs']}</td>"
+        f"<td>{data['wins']}</td>"
+        f"<td>{data['wins'] / data['runs']:.0%}</td></tr>"
+        for model, data in outcomes.items()
+        if data["runs"]
+    )
+    return f"""<!doctype html>
+<html><head><meta charset="utf-8"><title>Adherence</title>
+<meta http-equiv="refresh" content="30">
+<style>{CSS}</style></head>
+<body>
+<header><p><a href="/">← runs</a></p><h1>Rule adherence</h1>
+<p class="sub">{scored} scored run(s) · pass/fail per rule and model · n/a counts
+are rules a run could not measure (e.g. no overview before an order)</p></header>
+<main>
+<section class="panel">
+<h2>Pass rate by rule × model</h2>
+<table class="matrix"><thead><tr><th>rule</th>{header}</tr></thead>
+<tbody>{body}</tbody></table>
+</section>
+<section class="panel">
+<h2>Outcomes by model</h2>
+<table><thead><tr><th>model</th><th>runs</th><th>wins</th><th>win rate</th></tr></thead>
+<tbody>{summary}</tbody></table>
+</section>
+</main></body></html>"""
+
+
 def landing(runs: list[dict[str, Any]]) -> str:
     live = [run for run in runs if run_state(run)[0] == "live"]
     done = [run for run in runs if run_state(run)[0] != "live"]
@@ -515,7 +603,7 @@ def landing(runs: list[dict[str, Any]]) -> str:
 <style>{CSS}</style></head>
 <body>
 <header><h1>OpenFrontIO research runs</h1>
-<p class="sub">{len(runs)} run(s) · auto-refresh 20s · <a href="/api/runs">api</a></p>
+<p class="sub">{len(runs)} run(s) · auto-refresh 20s · <a href="/adherence">adherence</a> · <a href="/api/runs">api</a></p>
 {resources_strip()}</header>
 {ladder}
 {section("In progress", live, "live", "games still playing")}
@@ -673,7 +761,7 @@ def run_page(run: dict[str, Any]) -> str:
 <meta http-equiv="refresh" content="20">
 <style>{CSS}</style></head>
 <body>
-<header><p><a href="/">← all runs</a></p>
+<header><p><a href="/">← all runs</a> · <a href="/adherence">adherence</a></p>
 <h1>{html.escape(run["name"])} <span class="badge {state}">{html.escape(state_label)}</span></h1>
 <p class="sub">{html.escape(json.dumps(meta))}</p></header>
 <main>
@@ -839,6 +927,10 @@ code { background:#0b1220; padding:1px 5px; border-radius:4px; }
 .sort select, .sort .dir { background:#0b1220; color:#cbd5e1; border:1px solid #334155;
         border-radius:6px; padding:2px 6px; font-size:11px; }
 .sort .dir { cursor:pointer; }
+table.matrix td, table.matrix th { text-align:center; }
+td.good { color:#4ade80; } td.mid { color:#fbbf24; } td.bad { color:#f87171; }
+td.na { color:#64748b; }
+td small { opacity:.7; }
 .divider { display:flex; align-items:center; gap:18px; margin:20px 28px 0;
            padding:16px 24px; border-radius:12px; text-transform:uppercase;
            letter-spacing:.06em; font-weight:700; }
@@ -930,6 +1022,9 @@ class Handler(BaseHTTPRequestHandler):
         runs = discover(self.runs_dir)
         if path == "/":
             self._send(landing(runs))
+            return
+        if path == "/adherence":
+            self._send(adherence_page(runs))
             return
         if path == "/api/runs":
             slim = [

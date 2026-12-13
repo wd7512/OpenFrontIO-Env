@@ -21,6 +21,7 @@ import argparse
 import json
 import logging
 import os
+import subprocess
 import sys
 import tempfile
 import time
@@ -137,6 +138,12 @@ def main(argv: list[str] | None = None) -> int:
     )
     parser.add_argument("--opencode-bin", default="opencode")
     parser.add_argument(
+        "--compact-buffer",
+        type=int,
+        default=None,
+        help="force auto-compaction earlier: triggers at context - buffer",
+    )
+    parser.add_argument(
         "--standalone",
         action="store_true",
         help="run a private OpenCode server instead of the shared service",
@@ -155,9 +162,21 @@ def main(argv: list[str] | None = None) -> int:
 
     out = Path(args.out) if args.out else REPO_ROOT / "runs" / args.name
     out.mkdir(parents=True, exist_ok=True)
+    try:
+        harness_commit = subprocess.run(
+            ["git", "rev-parse", "--short", "HEAD"],
+            cwd=REPO_ROOT,
+            capture_output=True,
+            text=True,
+            timeout=10,
+        ).stdout.strip()
+    except (OSError, subprocess.SubprocessError):
+        harness_commit = None
     (out / "meta.json").write_text(
         json.dumps(
             {
+                "harness_commit": harness_commit,
+                "memory": list(args.memory),
                 "map": args.map,
                 "nations": args.nations,
                 "tribes": args.tribes,
@@ -204,6 +223,8 @@ def main(argv: list[str] | None = None) -> int:
         "task": "deny",
     }
     config["permission"] = dict(restricted)
+    if args.compact_buffer is not None:
+        config["compaction"] = {"auto": True, "buffer": args.compact_buffer}
     for agent in config.get("agent", {}).values():
         agent["permission"] = dict(restricted)
     if "mcp" in config:
