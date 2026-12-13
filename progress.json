@@ -84,9 +84,9 @@
    "difficulty": "hard",
    "nations": 50,
    "tribes": 400,
-   "status": "pending",
-   "evidence": null,
-   "note": ""
+   "status": "failed",
+   "evidence": "runs/cli-world-50-400-hard",
+   "note": "attempt 1: eliminated at decision 25 (~tick 1253). 50 Hard nations + 400 tribes dogpile the human early."
   },
   {
    "id": "world-50-400-hard-win",

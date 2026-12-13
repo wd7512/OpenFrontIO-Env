@@ -67,3 +67,10 @@
 - Rerun with a 400-decision cap on the same seed to test whether it converts.
 - Tool mix: 250 end_decision, 97 land attacks, 52 boat attacks, 48 overviews,
   17 calculate_attack, 8 notes, 6 grids, 5 builds, 3 upgrades.
+
+## 2026-12-13 - World 50/400 Hard baseline: eliminated at decision 25
+- CLI+MCP DeepSeek v4.1 Flash, seed WORLD50H. 25 decisions (~tick 1253),
+  0 tiles at the end. 27 land attacks, 4 alliance requests, 3 builds.
+- Confirms the target scenario's difficulty: the human must survive a dense
+  Hard neighbourhood; early wars are fatal. Next attempts should prioritise
+  alliances and neutral expansion over attacking nations.
