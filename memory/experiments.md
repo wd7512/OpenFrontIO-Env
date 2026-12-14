@@ -402,3 +402,9 @@ Same world (R1PROBE5, Britannia 5/60 Hard, Meta Muse Ember):
   is the model's default, not an artifact of the harness text.
 - Next: compare the same world across models (Muse Spark, Hy4 Flash) to see
   whether reserve discipline is model-dependent.
+
+## 2026-12-14 03:00 UTC - require-calc World 10 Easy (old batch, restriction since rejected)
+- 200 decisions (10k-tick cap), 325,410 tiles (50% of World), 9.05M troops,
+  no winner. R1 42 attacks <30% max, R11 16/112, R9 10 without a calc.
+- Second-best World tile count after the 395k cap run, but no win and the
+  reserve rule still fails; the require-calc restriction is not adopted.
