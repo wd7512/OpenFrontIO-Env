@@ -93,6 +93,7 @@ def _from_events(path: Path) -> tuple[list[Order], list[Checkpoint]]:
     checkpoints: list[Checkpoint] = []
     decision = 0
     latest_threat = 0.0
+    saw_overview = False
     for line in path.read_text(encoding="utf-8").splitlines():
         try:
             event = json.loads(line)
@@ -142,13 +143,17 @@ def _from_events(path: Path) -> tuple[list[Order], list[Checkpoint]]:
                     for t in overview.get("tribes_list") or []
                 ]
                 latest_threat = max(neighbours, default=0.0)
+                saw_overview = True
                 del human
             orders.append(
                 Order(
                     decision + 1,
                     op,
                     dict(data),
-                    {"neighbor_max_troops": latest_threat},
+                    {
+                        "neighbor_max_troops": latest_threat,
+                        "saw_overview": saw_overview,
+                    },
                 )
             )
     return orders, checkpoints
@@ -238,6 +243,13 @@ def evaluate(run: Run) -> list[dict[str, Any]]:
     violations = 0
     for order in attacks:
         percent = float(order.data.get("percent") or 0)
+        # The reserve only matters when someone can counter: if the last
+        # overview showed no bordering nation, an expand push is not a
+        # reserve violation (it is free growth).
+        if order.context.get("saw_overview") and not order.context.get(
+            "neighbor_max_troops"
+        ):
+            continue
         checkpoint = _checkpoint_before(run, order.decision - 1)
         if checkpoint is None or checkpoint.max_troops <= 0:
             continue

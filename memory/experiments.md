@@ -499,3 +499,18 @@ Round 3 running: strongest-neighbour line in the guide consequences + a
 reflective-question rule.
 No adjustment has yet made R1 pass; if round 3 fails, R1 is recorded as not
 fixable by prompt/guide changes for this model and the loop moves on.
+
+## 2026-12-14 13:56 UTC - R1 loop: six formulations, none passes
+Same world (TIER01), Meta Muse Ember, guide mode unless noted:
+| # | rule / guide adjustment | R1 violating attacks |
+|---|---|---|
+| 1 | open nation attacks at 25%, top up only vs weakened defender | 42 |
+| 2 | same at 40% | 40 |
+| 3 | 25% + confirm_order requires a written reason | 58 (survived to cap) |
+| 4 | 40% + written reason | 35 |
+| 5 | reflective question + strongest neighbour in guide | 8, then 40 on replicate |
+| 6 | conditional reserve (30% only while a nation borders) | 44 |
+| 7 | normal attack is 20-40% | 94 |
+| 8 | discard the order if you would keep fewer troops than the neighbour | 39 |
+- R1 has never passed. The metric was also corrected to ignore expansion with no bordering nation, and it still fails.
+- Conclusion: for this model R1 is not steerable by instruction or guide-mode adjustment. The remaining levers are a hard interface restriction (rejected by the user) or a different model.
