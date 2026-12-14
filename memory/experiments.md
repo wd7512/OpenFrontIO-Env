@@ -439,3 +439,8 @@ Same world (R1PROBE5, Britannia 5/60 Hard, Meta Muse Ember):
 - Scheduled a one-off automation (aut_272c93568001l2Mqz1gLsWfCzZ, fires
   04:47 UTC) to relaunch the WORLDR1 control as recipe-control3 rather than
   hammering the API. The recipe run itself was still live.
+- Both WORLDR1 arms were then cut by the same Meta 503 outage: recipe 297
+  decisions / 342,005 tiles (52.5%), control 288 / 355,915 (54.6%). No
+  difference at a matched stage, and neither reached a win. Retries for both
+  arms are scheduled at 04:47 UTC (aut_272c93568001l2Mqz1gLsWfCzZ,
+  aut_272ccde27001TYuTv4Sij6LWVX).
