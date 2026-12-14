@@ -355,6 +355,19 @@ def main(argv: list[str] | None = None) -> int:
     LOG.info("pool up: %s slots, deadline %s", len(wanted), args.until)
     while not stopping and time.time() < deadline:
         names = live_run_names()
+        # Reap finished slots: a fast failure backs off, a long game relaunches.
+        for slot, entry in slots.items():
+            if entry.get("pid") and not alive(entry["pid"]):
+                elapsed = time.time() - float(entry.get("launched") or 0)
+                entry["pid"] = None
+                entry["next"] = time.time() + (600 if elapsed < 180 else 0)
+                LOG.info(
+                    "slot %s finished after %.0fs; next at %s",
+                    slot,
+                    elapsed,
+                    time.strftime("%H:%M:%S", time.localtime(entry["next"])),
+                )
+                save_state(state)
         for slot, model in wanted.items():
             entry = slots.setdefault(slot, {"pid": None, "launched": 0, "next": 0})
             if alive(entry.get("pid")):
@@ -374,19 +387,6 @@ def main(argv: list[str] | None = None) -> int:
                 }
             )
             save_state(state)
-        # Reap finished slots: a fast failure backs off, a long game relaunches.
-        for slot, entry in slots.items():
-            if entry.get("pid") and not alive(entry["pid"]):
-                elapsed = time.time() - float(entry.get("launched") or 0)
-                entry["pid"] = None
-                entry["next"] = time.time() + (600 if elapsed < 180 else 0)
-                LOG.info(
-                    "slot %s finished after %.0fs; next at %s",
-                    slot,
-                    elapsed,
-                    time.strftime("%H:%M:%S", time.localtime(entry["next"])),
-                )
-                save_state(state)
         time.sleep(args.interval)
     LOG.info("pool stopping (deadline or signal)")
     save_state(state)
