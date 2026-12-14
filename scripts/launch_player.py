@@ -148,6 +148,18 @@ def main(argv: list[str] | None = None) -> int:
         help="model id served by the local endpoint",
     )
     parser.add_argument(
+        "--max-ticks",
+        type=int,
+        default=10_000,
+        help="stop a game at this tick (0 disables)",
+    )
+    parser.add_argument(
+        "--max-idle-decisions",
+        type=int,
+        default=20,
+        help="stop a game after this many decisions with no orders (0 disables)",
+    )
+    parser.add_argument(
         "--require-calc",
         action="store_true",
         help="refuse a player attack unless calculate_attack ran first",
@@ -221,6 +233,8 @@ def main(argv: list[str] | None = None) -> int:
             "OPENFRONT_RUN_DIR": str(out.resolve()),
             **({"OPENFRONT_ATTACK_GUARD": "1"} if args.attack_guard else {}),
             **({"OPENFRONT_REQUIRE_CALC": "1"} if args.require_calc else {}),
+            "OPENFRONT_MAX_TICKS": str(args.max_ticks),
+            "OPENFRONT_MAX_IDLE_DECISIONS": str(args.max_idle_decisions),
         },
     )
     config = build_config(

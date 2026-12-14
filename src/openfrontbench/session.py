@@ -130,6 +130,7 @@ class GameSession:
         self._last_tiles: int | None = None
         self._stall_decisions = 0
         self._calc_at: dict[str, int] = {}
+        self._last_order_decision = 0
 
     def start(
         self,
@@ -312,6 +313,19 @@ class GameSession:
         """
         with self._lock:
             self._require_running()
+            max_ticks = int(os.environ.get("OPENFRONT_MAX_TICKS", "0") or 0)
+            max_idle = int(os.environ.get("OPENFRONT_MAX_IDLE_DECISIONS", "0") or 0)
+            if max_ticks and self._tick >= max_ticks:
+                raise SessionError(
+                    f"tick cap reached ({self._tick} >= {max_ticks}): "
+                    "close the game and report"
+                )
+            idle = self._decision - self._last_order_decision
+            if max_idle and idle >= max_idle:
+                raise SessionError(
+                    f"no orders for {idle} decisions: act (attack, build, "
+                    "diplomacy) or close the game"
+                )
             if expected is not None:
                 if isinstance(expected, bool) or not isinstance(expected, int):
                     raise SessionError("decision must be an integer")
@@ -358,6 +372,9 @@ class GameSession:
                 ),
                 **self._economy_hint(),
             }
+            if max_ticks and self._tick >= max_ticks:
+                reply["tick_cap_reached"] = True
+                reply["hint"] = "tick cap reached: close the game and report"
             if self._stall_decisions >= 5:
                 reply["stall_hint"] = (
                     f"tiles unchanged for {self._stall_decisions} decisions: "
@@ -1146,6 +1163,10 @@ class GameSession:
         return hint
 
     def _project(self, status: str) -> dict[str, Any]:
+        if status != "running":
+            # Any order (attack/build/diplomacy/policy) counts as action for
+            # the idle-decision cap; pure queries do not.
+            self._last_order_decision = self._decision
         assert self._snapshot is not None
         human = self._snapshot["human"]
         nations = [

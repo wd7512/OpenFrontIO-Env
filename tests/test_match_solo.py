@@ -177,3 +177,41 @@ def test_map_image_tool_returns_png() -> None:
             assert image.mimeType == "image/png"
 
     asyncio.run(scenario())
+
+
+def test_tick_cap_stops_advancing(monkeypatch) -> None:
+    """OPENFRONT_MAX_TICKS ends the game from the tool's point of view."""
+    monkeypatch.setenv("OPENFRONT_MAX_TICKS", "60")
+
+    async def scenario() -> None:
+        async with _client() as session:
+            is_err, _ = await _call(session, "start_smoke_game", {})
+            assert is_err is False
+            is_err, _ = await _call(session, "end_decision", {})
+            assert is_err is False
+            is_err, text = await _call(session, "end_decision", {})
+            assert is_err is False
+            assert json.loads(text)["tick_cap_reached"] is True
+            is_err, text = await _call(session, "end_decision", {})
+            assert is_err is True
+            assert "tick cap" in text
+
+    asyncio.run(scenario())
+
+
+def test_idle_decision_cap(monkeypatch) -> None:
+    """OPENFRONT_MAX_IDLE_DECISIONS stops a player that only advances."""
+    monkeypatch.setenv("OPENFRONT_MAX_IDLE_DECISIONS", "2")
+
+    async def scenario() -> None:
+        async with _client() as session:
+            is_err, _ = await _call(session, "start_smoke_game", {})
+            assert is_err is False
+            for _ in range(2):
+                is_err, _ = await _call(session, "end_decision", {})
+                assert is_err is False
+            is_err, text = await _call(session, "end_decision", {})
+            assert is_err is True
+            assert "no orders" in text
+
+    asyncio.run(scenario())
