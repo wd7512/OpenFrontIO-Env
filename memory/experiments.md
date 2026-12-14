@@ -433,3 +433,9 @@ Same world (R1PROBE5, Britannia 5/60 Hard, Meta Muse Ember):
   game outcome - the provider failed.
 - The 30.7M troop cap shows city stacking works when the game goes long.
 - Relaunched the same control (recipe-control2) to get a complete sample.
+
+## 2026-12-14 04:22 UTC - Meta API outage
+- Repeated HTTP 503 from api.meta.ai; recipe-control2 died at 0 decisions.
+- Scheduled a one-off automation (aut_272c93568001l2Mqz1gLsWfCzZ, fires
+  04:47 UTC) to relaunch the WORLDR1 control as recipe-control3 rather than
+  hammering the API. The recipe run itself was still live.
