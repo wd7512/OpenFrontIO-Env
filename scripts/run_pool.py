@@ -76,6 +76,7 @@ ACTIVE_SCENARIOS = SCENARIOS
 SPAWNS: list[str] = [""]
 COMPACT_BUFFER: int | None = None
 SIMPLE_SLOTS = 0
+SIMPLE_VARIANTS: list[dict] = []
 
 
 def alive(pid: int | None) -> bool:
@@ -163,9 +164,19 @@ def launch(slot: str, model: str, state: dict) -> tuple[int, str]:
     state["seed"] = int(state.get("seed", 0)) + 1
     seed = f"POOL{zlib.crc32(model.encode()) % 1000:03d}{state['seed']:04d}"
     slot_index = int(slot.rsplit("-", 1)[-1])
+    memory = list(MEMORY)
+    extra_flags: list[str] = []
+    variant_name = None
     if SIMPLE_SLOTS and slot_index <= SIMPLE_SLOTS:
         # Adherence probes: simple environments, same model as the long games.
         scenario = SCENARIOS[(state["seed"] + slot_index) % 3]
+        if SIMPLE_VARIANTS:
+            variant = SIMPLE_VARIANTS[
+                (state["seed"] + slot_index) % len(SIMPLE_VARIANTS)
+            ]
+            variant_name = variant.get("name")
+            memory = list(variant.get("memory") or MEMORY)
+            extra_flags = list(variant.get("flags") or [])
     else:
         scenario = ACTIVE_SCENARIOS[(state["seed"] + len(slot)) % len(ACTIVE_SCENARIOS)]
     spawn = SPAWNS[(state["seed"] + len(slot)) % len(SPAWNS)]
@@ -192,8 +203,9 @@ def launch(slot: str, model: str, state: dict) -> tuple[int, str]:
         "--model",
         model,
         "--standalone",
-        *MEMORY,
+        *memory,
     ]
+    argv.extend(extra_flags)
     if spawn:
         argv.extend(["--spawn", spawn])
     if COMPACT_BUFFER:
@@ -209,12 +221,13 @@ def launch(slot: str, model: str, state: dict) -> tuple[int, str]:
         start_new_session=True,
     )
     LOG.info(
-        "launched %s model=%s scenario=%s/%s/%s pid=%s",
+        "launched %s model=%s scenario=%s/%s/%s variant=%s pid=%s",
         name,
         model,
         scenario["map"],
         scenario["nations"],
         scenario["difficulty"],
+        variant_name or "default",
         process.pid,
     )
     return process.pid, name
@@ -256,6 +269,11 @@ def main(argv: list[str] | None = None) -> int:
         help="pass an early-compaction buffer to every launched game",
     )
     parser.add_argument(
+        "--simple-variants",
+        default=None,
+        help="JSON list of {name,memory,flags} cycled across the simple slots",
+    )
+    parser.add_argument(
         "--simple-slots",
         type=int,
         default=0,
@@ -283,9 +301,13 @@ def main(argv: list[str] | None = None) -> int:
             logging.StreamHandler(),
         ],
     )
-    global ACTIVE_SCENARIOS, SPAWNS, COMPACT_BUFFER, SIMPLE_SLOTS
+    global ACTIVE_SCENARIOS, SPAWNS, COMPACT_BUFFER, SIMPLE_SLOTS, SIMPLE_VARIANTS
     COMPACT_BUFFER = args.compact_buffer
     SIMPLE_SLOTS = args.simple_slots
+    if args.simple_variants:
+        SIMPLE_VARIANTS = json.loads(
+            Path(args.simple_variants).read_text(encoding="utf-8")
+        )
     if args.spawn:
         SPAWNS = args.spawn
     if args.target_tribes is not None:

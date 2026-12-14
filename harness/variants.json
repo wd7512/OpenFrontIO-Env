@@ -1,0 +1,5 @@
+[
+  {"name": "baseline", "memory": ["memory/rules.md", "memory/mechanics.md"], "flags": []},
+  {"name": "require-calc", "memory": ["memory/rules.md", "memory/mechanics.md"], "flags": ["--require-calc"]},
+  {"name": "checklist", "memory": ["memory/rules.md", "memory/mechanics.md", "memory/probe-checklist.md"], "flags": []}
+]
