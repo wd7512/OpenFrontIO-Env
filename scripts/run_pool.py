@@ -26,7 +26,7 @@ from pathlib import Path
 LOG = logging.getLogger("run_pool")
 ROOT = Path(__file__).resolve().parent.parent
 POOL = ROOT / "runs" / "pool"
-MEMORY = ["--memory", "memory/rules.md", "--memory", "memory/mechanics.md"]
+MEMORY = ["memory/rules.md", "memory/mechanics.md"]
 
 SCENARIOS: list[dict[str, object]] = [
     {
@@ -203,8 +203,9 @@ def launch(slot: str, model: str, state: dict) -> tuple[int, str]:
         "--model",
         model,
         "--standalone",
-        *memory,
     ]
+    for path in memory:
+        argv.extend(["--memory", path])
     argv.extend(extra_flags)
     if spawn:
         argv.extend(["--spawn", spawn])
