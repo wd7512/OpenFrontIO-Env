@@ -34,5 +34,16 @@
    "memory/probe-absolute.md"
   ],
   "flags": []
+ },
+ {
+  "name": "compact",
+  "memory": [
+   "memory/rules.md",
+   "memory/mechanics.md"
+  ],
+  "flags": [
+   "--compact-buffer",
+   "400000"
+  ]
  }
 ]
