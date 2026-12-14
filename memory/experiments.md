@@ -549,3 +549,12 @@ Same world (TIER01), Meta Muse Ember, guide mode unless noted:
   reserve would fall below the strongest neighbour, confirm_order returns
   status "re-confirm" with that single number instead of executing; the model
   must call confirm_order again explicitly. Still the model's decision.
+
+## 2026-12-14 17:05 UTC - "all attacks 30%" was followed perfectly and still failed R1
+- All 82 attacks were exactly 30% (the rule was obeyed 100%), yet R1 failed
+  50 times, worst 5% of max at decision 84.
+- Why: the reserve is a *cumulative* constraint. Attacking 30% every decision
+  multiplies troops by 0.7 each time, so troops decay far below max no matter
+  how small each individual attack is.
+- Consequence: per-attack rules cannot enforce R1. The next test is a state
+  floor: "Attack only while troops are at least 60% of max_troops."
