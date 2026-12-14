@@ -58,3 +58,8 @@ Updated: 2026-12-13 ~14:10 UTC.
   (https://api.meta.ai/v1, key in gitignored .env.local).
 - Do nothing with the OpenCode route (`opencode-go/*`, `opencode/*`); no
   Muse Spark, no Hy4 Flash, no other models.
+
+## 2026-12-14 - tick cap policy (user-set)
+- 20k ticks was too long; World games use the 10k-tick cap (200 decisions)
+  like everything else. This knowingly makes an 80% World win unreachable
+  (the one win needed 11.5k ticks); the cap is for bounded, comparable runs.
