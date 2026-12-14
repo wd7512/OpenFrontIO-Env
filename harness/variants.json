@@ -50,5 +50,15 @@
    "400000"
   ],
   "hypothesis": "Early context compaction (400k buffer) keeps late-game action rate and adherence higher."
+ },
+ {
+  "name": "dense-ffa",
+  "memory": [
+   "memory/rules.md",
+   "memory/mechanics.md",
+   "memory/probe-dense-ffa.md"
+  ],
+  "flags": [],
+  "hypothesis": "An explicit ally-first, tribe-first, only-overwhelm strategy survives dense FFA longer than the baseline rules."
  }
 ]
