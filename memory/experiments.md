@@ -514,3 +514,11 @@ Same world (TIER01), Meta Muse Ember, guide mode unless noted:
 | 8 | discard the order if you would keep fewer troops than the neighbour | 39 |
 - R1 has never passed. The metric was also corrected to ignore expansion with no bordering nation, and it still fails.
 - Conclusion: for this model R1 is not steerable by instruction or guide-mode adjustment. The remaining levers are a hard interface restriction (rejected by the user) or a different model.
+
+## 2026-12-14 14:36 UTC - R6 loop: pass then fail on replicate
+- TIER01: city 23, port 30 -> R6 PASS (first pass of the loop).
+- TIER02: city 18, port never -> R6 FAIL.
+- Stacked R6+R11 file: city 28 (just late), R11 17/17 FAIL.
+- No rule has replicated yet; a third R6 sample is running on TIER03.
+- Pattern across R1/R6/R11: one-run passes are noise; the model does not
+  hold an instruction consistently.
