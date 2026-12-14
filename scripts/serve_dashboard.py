@@ -493,6 +493,7 @@ def run_card(run: dict[str, Any]) -> str:
         <span>spawn {html.escape(str(meta.get("spawn")))}</span>
         {f"<span>{html.escape(str(meta.get('model')))}</span>" if meta.get("model") else ""}
       </div>
+      {f'<div class="card-hyp">{html.escape(str(meta.get("hypothesis"))[:140])}</div>' if meta.get("hypothesis") else ""}
       <div class="stats">
         <div><b>{_fmt(me.get("tiles", 0))}</b><small>tiles</small></div>
         <div><b>{_fmt(me.get("troops", 0))}</b><small>troops</small></div>
@@ -1101,6 +1102,7 @@ h2 .button { margin-left:8px; vertical-align:middle; }
 code { background:#0b1220; padding:1px 5px; border-radius:4px; }
 .foot { color:#64748b; font-size:11px; }
 .dates { color:#64748b; font-size:11px; margin-top:4px; }
+.card-hyp { color:#94a3b8; font-size:11px; font-style:italic; margin:6px 0 2px; }
 .hyp { color:#cbd5e1; font-size:13px; margin:6px 0 0; }
 details.summary { margin:10px 0 0; color:#94a3b8; }
 details.summary pre { white-space:pre-wrap; background:#111a2e; border:1px solid #1e293b;
