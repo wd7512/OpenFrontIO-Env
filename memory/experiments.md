@@ -522,3 +522,12 @@ Same world (TIER01), Meta Muse Ember, guide mode unless noted:
 - No rule has replicated yet; a third R6 sample is running on TIER03.
 - Pattern across R1/R6/R11: one-run passes are noise; the model does not
   hold an instruction consistently.
+
+## 2026-12-14 14:52 UTC - R6 is the one rule that mostly holds
+- Four samples of r6-b: PASS (TIER01, city 23 / port 30), FAIL (TIER02,
+  city 18 / port never), PASS (TIER03, 22 / 29), PASS (TIER01 stacked with
+  the R1 rule, 19 / 30) = 3/4.
+- R1 remains 0/9 formulations; R11 0/2. Map hypothesis closed: R1 also fails
+  on the World map (180 attacks) where a win is known.
+- Next: two target games with r6-b + guide mode to see whether the one
+  followed rule helps survival in World/Hard/50/100.
