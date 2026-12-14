@@ -417,3 +417,9 @@ Same world (R1PROBE5, Britannia 5/60 Hard, Meta Muse Ember):
 - Decision: keep 10k for small maps, use 20k ticks for World games (the
   --max-decisions bound still applies), so a win is reachable while
   stalemates still end.
+
+## 2026-12-14 03:15 UTC - clean World 10 Easy: 326,919 tiles at the 10k cap
+- 200 decisions, 50.2% of World, 7.6M troops, no winner.
+- At 200 decisions the clean-harness samples are 60k / 91k / 327k tiles -
+  huge variance, and the win threshold needs roughly 231+ decisions. The
+  20k-tick cap on the recipe probe is the response.
