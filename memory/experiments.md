@@ -318,3 +318,10 @@ Per-game means (survivorship confound - longer games accumulate actions):
 - plains (100x100, 10,000 land tiles) with 1 nation + 25 tribes failed to boot:
   "not all nations spawned" after 4 attempts. 5 tribes is used instead.
 - Consequence: tribe-heavy probes must run on britannia/world, not plains.
+
+## 2026-12-14 01:55 UTC - variant game scored: plains 1v1 Hard, 5 tribes
+- Meta Muse Ember, seed INDIV09: peaked 4,320 tiles, eliminated at decision 10.
+- Adherence: PASS R3/R4/R5/R7/R10; FAIL R1 (9 attacks <30% max), R6 (no city),
+  R8 (no notes), R9 (1 attack without calculate_attack), R11 (8/8 attacks
+  below the strongest neighbour). Same reserve/neighbour failure as always.
+- Next variant launched in the freed slot: dense-FFA on Britannia 5 Hard.
