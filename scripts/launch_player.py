@@ -138,6 +138,11 @@ def main(argv: list[str] | None = None) -> int:
     )
     parser.add_argument("--opencode-bin", default="opencode")
     parser.add_argument(
+        "--hypothesis",
+        default=None,
+        help="documented purpose of this game (stored in meta.json)",
+    )
+    parser.add_argument(
         "--local-base-url",
         default=None,
         help="OpenAI-compatible local server, e.g. http://127.0.0.1:8050/v1",
@@ -216,6 +221,7 @@ def main(argv: list[str] | None = None) -> int:
                 "game_id": args.game_id or None,
                 "spawn": args.spawn or None,
                 "model": args.model,
+                "hypothesis": args.hypothesis,
                 "kind": "cli",
             },
             indent=1,

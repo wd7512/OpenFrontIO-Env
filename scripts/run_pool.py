@@ -167,6 +167,7 @@ def launch(slot: str, model: str, state: dict) -> tuple[int, str]:
     memory = list(MEMORY)
     extra_flags: list[str] = []
     variant_name = None
+    hypothesis = None
     if SIMPLE_SLOTS and slot_index <= SIMPLE_SLOTS:
         # Adherence probes: simple environments, same model as the long games.
         scenario = SCENARIOS[(state["seed"] + slot_index) % 3]
@@ -175,11 +176,19 @@ def launch(slot: str, model: str, state: dict) -> tuple[int, str]:
                 (state["seed"] + slot_index) % len(SIMPLE_VARIANTS)
             ]
             variant_name = variant.get("name")
+            hypothesis = variant.get("hypothesis")
             memory = list(variant.get("memory") or MEMORY)
             extra_flags = list(variant.get("flags") or [])
     else:
         scenario = ACTIVE_SCENARIOS[(state["seed"] + len(slot)) % len(ACTIVE_SCENARIOS)]
     spawn = SPAWNS[(state["seed"] + len(slot)) % len(SPAWNS)]
+    if hypothesis is None:
+        hypothesis = (
+            f"Target attempt {scenario['map']}/{scenario['nations']} nations/"
+            f"{scenario['tribes']} tribes/{scenario['difficulty']} "
+            f"(spawn {spawn or 'random'}): measure survival and peak tiles "
+            "under the current harness."
+        )
     name = f"pool-{slot}-{int(time.time())}"
     argv = [
         sys.executable,
@@ -206,6 +215,8 @@ def launch(slot: str, model: str, state: dict) -> tuple[int, str]:
     ]
     for path in memory:
         argv.extend(["--memory", path])
+    if hypothesis:
+        argv.extend(["--hypothesis", hypothesis])
     argv.extend(extra_flags)
     if spawn:
         argv.extend(["--spawn", spawn])

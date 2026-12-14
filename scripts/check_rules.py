@@ -245,7 +245,7 @@ def evaluate(run: Run) -> list[dict[str, Any]]:
         ratio = remaining / checkpoint.max_troops
         if worst is None or ratio < worst[0]:
             worst = (ratio, order.decision, percent)
-        if ratio < 0.25:
+        if ratio < 0.30:
             violations += 1
     if worst is None:
         add("R1", "N/A", "no attack with max_troops known")
@@ -253,7 +253,7 @@ def evaluate(run: Run) -> list[dict[str, Any]]:
         add(
             "R1",
             "FAIL" if violations else "PASS",
-            f"{violations} attack(s) left <25% max; worst {worst[0]:.0%} "
+            f"{violations} attack(s) left <30% max; worst {worst[0]:.0%} "
             f"at decision {worst[1]} ({worst[2]:.0f}%)",
         )
 

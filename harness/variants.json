@@ -5,7 +5,8 @@
    "memory/rules.md",
    "memory/mechanics.md"
   ],
-  "flags": []
+  "flags": [],
+  "hypothesis": "Control: rules+mechanics only. Does the base harness reach >50% adherence and any target win?"
  },
  {
   "name": "require-calc",
@@ -15,7 +16,8 @@
   ],
   "flags": [
    "--require-calc"
-  ]
+  ],
+  "hypothesis": "Forcing calculate_attack before a player attack raises R9 adherence and survival."
  },
  {
   "name": "checklist",
@@ -24,7 +26,8 @@
    "memory/mechanics.md",
    "memory/probe-checklist.md"
   ],
-  "flags": []
+  "flags": [],
+  "hypothesis": "A mandatory pre-attack checklist raises reserve discipline (R1) and neighbour awareness (R11)."
  },
  {
   "name": "absolute",
@@ -33,7 +36,8 @@
    "memory/mechanics.md",
    "memory/probe-absolute.md"
   ],
-  "flags": []
+  "flags": [],
+  "hypothesis": "Sizing attacks in absolute troops instead of a slider percent reduces over-commitment (R1/R11)."
  },
  {
   "name": "compact",
@@ -44,6 +48,7 @@
   "flags": [
    "--compact-buffer",
    "400000"
-  ]
+  ],
+  "hypothesis": "Early context compaction (400k buffer) keeps late-game action rate and adherence higher."
  }
 ]

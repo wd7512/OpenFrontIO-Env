@@ -878,6 +878,17 @@ def actions_panel(actions: list[dict[str, Any]]) -> str:
     </section>"""
 
 
+def summary_block(run: dict[str, Any]) -> str:
+    path = RUNS_DIR / run["name"] / "SUMMARY.md"
+    if not path.is_file():
+        return ""
+    text = path.read_text(encoding="utf-8")
+    return (
+        '<details class="summary"><summary>Post-game summary</summary>'
+        f"<pre>{html.escape(text)}</pre></details>"
+    )
+
+
 def run_page(run: dict[str, Any]) -> str:
     status = run["status"]
     checks = run["checkpoints"]
@@ -911,7 +922,9 @@ def run_page(run: dict[str, Any]) -> str:
 <body>
 <header><p><a href="/">← all runs</a> · <a href="/adherence">adherence</a></p>
 <h1>{html.escape(run["name"])} <span class="badge {state}">{html.escape(state_label)}</span></h1>
-<p class="sub">{html.escape(json.dumps(meta))}</p></header>
+<p class="sub">{html.escape(json.dumps(meta))}</p>
+{f'<p class="hyp"><b>Hypothesis:</b> {html.escape(str(meta.get("hypothesis")))}</p>' if meta.get("hypothesis") else ""}
+{summary_block(run)}</header>
 <main>
 <section class="panel" id="live">
 <h2>Current {watch}</h2>
@@ -1088,6 +1101,10 @@ h2 .button { margin-left:8px; vertical-align:middle; }
 code { background:#0b1220; padding:1px 5px; border-radius:4px; }
 .foot { color:#64748b; font-size:11px; }
 .dates { color:#64748b; font-size:11px; margin-top:4px; }
+.hyp { color:#cbd5e1; font-size:13px; margin:6px 0 0; }
+details.summary { margin:10px 0 0; color:#94a3b8; }
+details.summary pre { white-space:pre-wrap; background:#111a2e; border:1px solid #1e293b;
+        border-radius:8px; padding:12px; font-size:12px; }
 .sort { display:flex; align-items:center; gap:6px; font-size:11px;
         text-transform:none; letter-spacing:0; font-weight:400; color:#94a3b8; }
 .sort select, .sort .dir { background:#0b1220; color:#cbd5e1; border:1px solid #334155;
