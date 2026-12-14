@@ -540,3 +540,12 @@ Same world (TIER01), Meta Muse Ember, guide mode unless noted:
 - The R6 rule is followed (3/4 on Britannia) but does not improve target
   survival: the matched replicate lands at the control's level. No
   attribution claimed.
+
+## 2026-12-14 16:45 UTC - R1 mechanism: guide re-asks on low reserve
+- 11 rule formulations have failed to make R1 pass (opening percentages,
+  written reasons, reflective question, conditional reserve, 20-40% band,
+  discard procedure, expand <= 20%, one attack per decision, half-max gate).
+- New mechanism (not a rule): when a guide-mode confirmation shows the
+  reserve would fall below the strongest neighbour, confirm_order returns
+  status "re-confirm" with that single number instead of executing; the model
+  must call confirm_order again explicitly. Still the model's decision.

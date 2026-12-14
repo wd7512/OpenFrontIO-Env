@@ -244,7 +244,16 @@ def test_guide_mode_confirms_before_orders() -> None:
                 {"reason": "reserve is acceptable for this target"},
             )
             assert is_err is False
-            assert json.loads(text)["confirmed"] is True
+            reply = json.loads(text)
+            if reply.get("status") == "re-confirm":
+                is_err, text = await _call(
+                    session,
+                    "confirm_order",
+                    {"reason": "yes, the reserve is acceptable"},
+                )
+                assert is_err is False
+                reply = json.loads(text)
+            assert reply["confirmed"] is True
             is_err, _ = await _call(
                 session, "order_attack", {"target": "expand", "percent": 20}
             )

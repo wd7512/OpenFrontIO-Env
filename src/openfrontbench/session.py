@@ -324,6 +324,15 @@ class GameSession:
             pending = self._pending
             if pending is None:
                 raise SessionError("no pending order to confirm")
+            if pending.get("risk") and not pending.get("reasked"):
+                pending["reasked"] = True
+                return {
+                    "status": "re-confirm",
+                    "warning": pending["risk"],
+                    "message": (
+                        "call confirm_order again only if this reserve is acceptable"
+                    ),
+                }
             self._pending = None
             self._confirming = True
             try:
@@ -340,6 +349,7 @@ class GameSession:
         method: str,
         kwargs: dict[str, Any],
         consequences: list[str],
+        risk: dict[str, Any] | None = None,
     ) -> dict[str, Any] | None:
         """Return a confirmation prompt instead of executing when guiding."""
         if not self._guide_mode or self._confirming:
@@ -348,6 +358,7 @@ class GameSession:
             "method": method,
             "kwargs": kwargs,
             "consequences": consequences,
+            "risk": risk,
         }
         return {
             "status": "confirmation-required",
@@ -356,6 +367,34 @@ class GameSession:
             "confirm_with": "confirm_order",
             "discard_with": "discard_order",
         }
+
+    def _reserve_risk(self, percent: object) -> dict[str, Any] | None:
+        """Low-reserve flag for a proposed attack (numbers only)."""
+        assert self._snapshot is not None
+        human = self._snapshot["human"]
+        troops = float(human["troops"])
+        share = int(percent) if isinstance(percent, int) else 0
+        left = troops * (1 - share / 100)
+        strongest = max(
+            (
+                float(n.get("troops") or 0)
+                for n in self._snapshot.get("nations", [])
+                if n.get("alive", True) and n.get("borders_human")
+            ),
+            default=0.0,
+        )
+        max_troops = float(human.get("maxTroops") or 0)
+        if strongest > 0 and left < strongest:
+            return {
+                "troops_left": round(left),
+                "strongest_neighbour_troops": round(strongest),
+            }
+        if max_troops > 0 and left < 0.3 * max_troops:
+            return {
+                "troops_left": round(left),
+                "fraction_of_max": round(left / max_troops, 3),
+            }
+        return None
 
     def _attack_consequences(self, target: object, percent: object) -> list[str]:
         assert self._snapshot is not None
@@ -703,6 +742,7 @@ class GameSession:
                 "order_attack",
                 {"target": target, "percent": share},
                 self._attack_consequences(target, share),
+                self._reserve_risk(share),
             )
             if gate is not None:
                 return gate
