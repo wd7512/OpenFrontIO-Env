@@ -293,3 +293,23 @@ Per-game means (survivorship confound - longer games accumulate actions):
 - Survivors are *more active*, not more passive: more diplomacy, more
   building, more war. But all 65 ended with 0 tiles, so activity alone does
   not convert into a win. Even the longest runs still lose the late game.
+
+## 2026-12-14 00:45 UTC - require-calc probe: noise-level, not adopted
+| variant | runs | wins | adherence | first-N | mean decisions | best tiles |
+|---|---|---|---|---|---|---|
+| baseline | 3 | 0 | 53% | 53% | 51.7 | 69,619 |
+| require-calc | 3 | 0 | 57% | 57% | 46.3 | 0 |
+- +4 points adherence is inside the run-to-run spread (50-82% seen earlier),
+  and require-calc survived fewer decisions and reached no tiles. Not
+  adopted as a default; the variant stays in the rotation for more samples.
+
+## 2026-12-14 - OFstats replay site as a strategy source
+- https://replay.ofstats.io is an unofficial replay viewer with a JSON API:
+  `GET /api/replay/<gameId>` returns a header (map, ticks, winner,
+  winPercent, deaths, nukes, players) plus baked keyframes.
+- The index page lists ~24 games at a time out of ~9,000 prepared. Sampling
+  the index found one World FFA: 484 players, 80% win threshold, winner
+  smallID 8, 11 nukes in a ~7-minute game.
+- Deeper analysis needs paging the catalogue and decoding the keyframe
+  stream (magic "OFRP38"); not done in this window. The header data alone is
+  useful for macro questions (how real World games end, nuke usage).
