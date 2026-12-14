@@ -531,3 +531,12 @@ Same world (TIER01), Meta Muse Ember, guide mode unless noted:
   on the World map (180 attacks) where a win is known.
 - Next: two target games with r6-b + guide mode to see whether the one
   followed rule helps survival in World/Hard/50/100.
+
+## 2026-12-14 15:15 UTC - TGETR6B matched target pair: the 164 was variance
+| arm (same world, same model) | decisions |
+|---|---|
+| r6-b | 164, then 59 |
+| base control | 60 |
+- The R6 rule is followed (3/4 on Britannia) but does not improve target
+  survival: the matched replicate lands at the control's level. No
+  attribution claimed.
