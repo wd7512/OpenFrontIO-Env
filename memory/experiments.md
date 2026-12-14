@@ -408,3 +408,12 @@ Same world (R1PROBE5, Britannia 5/60 Hard, Meta Muse Ember):
   no winner. R1 42 attacks <30% max, R11 16/112, R9 10 without a calc.
 - Second-best World tile count after the 395k cap run, but no win and the
   reserve rule still fails; the require-calc restriction is not adopted.
+
+## 2026-12-14 03:12 UTC - the 10k-tick cap interacts with World wins
+- ember-world10-easy-d: 200 decisions (10k-tick cap), 91,299 tiles, no winner.
+- The one World 10 Easy WIN happened at decision 231 (11.5k ticks) - after
+  the 10k-tick cap would have ended it. The cap that stops stalemates also
+  stops wins on World.
+- Decision: keep 10k for small maps, use 20k ticks for World games (the
+  --max-decisions bound still applies), so a win is reachable while
+  stalemates still end.
