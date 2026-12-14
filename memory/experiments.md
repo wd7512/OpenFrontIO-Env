@@ -390,3 +390,15 @@ tools. Variants that encoded constant rules were dropped from the rotation.
   the late-game passivity seen in other runs did not happen here - but tiles
   were lower than the 395k-cap run. Not evidence of an improvement, and the
   35 rate-limit retries make it a noisy sample.
+
+## 2026-12-14 02:55 UTC - clean-layer memory A/B: no difference
+Same world (R1PROBE5, Britannia 5/60 Hard, Meta Muse Ember):
+| arm | decisions | outcome | R1 | R11 |
+|---|---|---|---|---|
+| no memory | 35 | eliminated | FAIL 27 | 11/19 |
+| rules+mechanics | 35 | eliminated | FAIL 28 | 25/25 |
+- Both died at decision 35 with the same reserve failure. Under a neutral tool
+  layer the rulebook memory did not change attack behaviour: R1 over-commitment
+  is the model's default, not an artifact of the harness text.
+- Next: compare the same world across models (Muse Spark, Hy4 Flash) to see
+  whether reserve discipline is model-dependent.
