@@ -425,3 +425,11 @@ Same world (R1PROBE5, Britannia 5/60 Hard, Meta Muse Ember):
   20k-tick cap on the recipe probe is the response.
 - ember-world10-easy-c: 200 decisions (10k cap), 349,599 tiles (53.7%), 4.2M
   troops, no winner - the best 200-decision sample so far, still capped.
+
+## 2026-12-14 04:20 UTC - Meta API instability cut a 288-decision run
+- recipe-control (WORLDR1, 20k cap): ended rc=1 at decision 288 with 355,915
+  tiles (54.6%) and 30.7M max troops after repeated Meta 503/504 errors
+  ("Provider request failed with HTTP 503", auth service timeout). Not a
+  game outcome - the provider failed.
+- The 30.7M troop cap shows city stacking works when the game goes long.
+- Relaunched the same control (recipe-control2) to get a complete sample.
