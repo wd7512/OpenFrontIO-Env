@@ -262,9 +262,9 @@ async def get_pending_order(ctx: Context) -> str:
 
 
 @mcp.tool()
-async def confirm_order(ctx: Context) -> str:
-    """Answer yes to the pending guide-mode confirmation: execute it."""
-    return json.dumps(await asyncio.to_thread(_session_of(ctx).confirm_order))
+async def confirm_order(ctx: Context, reason: str) -> str:
+    """Answer yes to the pending guide-mode confirmation, stating a one-line reason for accepting the consequences; executes exactly the proposed order."""
+    return json.dumps(await asyncio.to_thread(_session_of(ctx).confirm_order, reason))
 
 
 @mcp.tool()

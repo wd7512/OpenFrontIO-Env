@@ -310,8 +310,16 @@ class GameSession:
             pending, self._pending = self._pending, None
             return {"discarded": pending is not None}
 
-    def confirm_order(self) -> dict[str, Any]:
-        """Answer 'yes': execute the pending order exactly as proposed."""
+    def confirm_order(self, reason: object = "") -> dict[str, Any]:
+        """Answer 'yes', stating why the consequences are acceptable.
+
+        Requiring the reason is the guide-mode adjustment: the model must
+        articulate the justification before the order runs.
+        """
+        if not isinstance(reason, str) or not reason.strip():
+            raise SessionError(
+                "confirm_order needs a one-line reason for accepting the consequences"
+            )
         with self._lock:
             pending = self._pending
             if pending is None:
@@ -324,6 +332,7 @@ class GameSession:
             finally:
                 self._confirming = False
             result["confirmed"] = True
+            result["reason"] = reason.strip()
             return result
 
     def _guide(

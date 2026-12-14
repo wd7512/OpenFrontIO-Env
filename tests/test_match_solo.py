@@ -236,7 +236,13 @@ def test_guide_mode_confirms_before_orders() -> None:
             assert gate["consequences"]
             is_err, text = await _call(session, "get_pending_order", {})
             assert json.loads(text)["pending"]["method"] == "order_attack"
-            is_err, text = await _call(session, "confirm_order", {})
+            is_err, _ = await _call(session, "confirm_order", {"reason": ""})
+            assert is_err is True  # a reason is required
+            is_err, text = await _call(
+                session,
+                "confirm_order",
+                {"reason": "reserve is acceptable for this target"},
+            )
             assert is_err is False
             assert json.loads(text)["confirmed"] is True
             is_err, _ = await _call(
