@@ -444,3 +444,16 @@ Same world (R1PROBE5, Britannia 5/60 Hard, Meta Muse Ember):
   difference at a matched stage, and neither reached a win. Retries for both
   arms are scheduled at 04:47 UTC (aut_272c93568001l2Mqz1gLsWfCzZ,
   aut_272ccde27001TYuTv4Sij6LWVX).
+
+## 2026-12-14 - guide mode (toggleable pre-order confirmation)
+- New MCP tools: set_guide_mode(enabled), get_pending_order, confirm_order,
+  discard_order, get_tile_info(x,y).
+- When guide mode is on, mutating orders with a confirmation step (land
+  attack, absolute-troop attack, boat landing, build incl. nukes, break
+  alliance, donations) do not execute on the first call: they return
+  status=confirmation-required with consequences - troops sent/left and share
+  of max, defender troops/tiles, incoming on you, ally warning, gold cost and
+  balance, and for nukes the target tile's owner (with an explicit warning if
+  it is your own territory). confirm_order executes exactly the proposed
+  order; discard_order drops it.
+- Covered by an MCP test; full suite 432 passed, 1 pre-existing failure.

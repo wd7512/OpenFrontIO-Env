@@ -215,3 +215,34 @@ def test_idle_decision_cap(monkeypatch) -> None:
             assert "no orders" in text
 
     asyncio.run(scenario())
+
+
+def test_guide_mode_confirms_before_orders() -> None:
+    """Guide mode returns consequences first; confirm/discard decide."""
+
+    async def scenario() -> None:
+        async with _client() as session:
+            is_err, _ = await _call(session, "start_smoke_game", {})
+            assert is_err is False
+            is_err, text = await _call(session, "set_guide_mode", {"enabled": True})
+            assert is_err is False
+            assert json.loads(text)["guide_mode"] is True
+            is_err, text = await _call(
+                session, "order_attack", {"target": "expand", "percent": 20}
+            )
+            assert is_err is False
+            gate = json.loads(text)
+            assert gate["status"] == "confirmation-required"
+            assert gate["consequences"]
+            is_err, text = await _call(session, "get_pending_order", {})
+            assert json.loads(text)["pending"]["method"] == "order_attack"
+            is_err, text = await _call(session, "confirm_order", {})
+            assert is_err is False
+            assert json.loads(text)["confirmed"] is True
+            is_err, _ = await _call(
+                session, "order_attack", {"target": "expand", "percent": 20}
+            )
+            is_err, text = await _call(session, "discard_order", {})
+            assert json.loads(text)["discarded"] is True
+
+    asyncio.run(scenario())

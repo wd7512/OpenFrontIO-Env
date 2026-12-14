@@ -1145,8 +1145,44 @@ class EngineSession {
     return this.snapshot("ok");
   }
 
-  nationObserve(nation: unknown): NationObs {
-    // RL sandbox: small read-only observation for one nation (any behavior;
+  tileInfo(x: unknown, y: unknown): {
+    x: number;
+    y: number;
+    terrain: string;
+    owner: string;
+  } {
+    // Read-only tile lookup for pre-order checks (e.g. is this nuke aimed
+    // at our own territory?). Owner uses the same labels as every tool.
+    const game = this.requireGame();
+    if (
+      typeof x !== "number" ||
+      typeof y !== "number" ||
+      !Number.isInteger(x) ||
+      !Number.isInteger(y) ||
+      !game.isValidCoord(x, y)
+    ) {
+      throw new Error(
+        `invalid tile: expected integer (x, y) inside ${game.width()}x${game.height()}, got ${JSON.stringify([x, y])}`,
+      );
+    }
+    const tile = game.ref(x, y);
+    const owner = game.owner(tile);
+    const label = owner.isPlayer()
+      ? this.labelForPlayerID((owner as Player).id())
+      : "terra-nullius";
+    return {
+      x,
+      y,
+      terrain: game.isWater(tile)
+        ? "water"
+        : game.isLand(tile)
+          ? "land"
+          : "impassable",
+      owner: label,
+    };
+  }
+
+  nationObserve(nation: unknown): NationObs {    // RL sandbox: small read-only observation for one nation (any behavior;
     // observing is side-effect free). Mirrors the snapshot's nation fields
     // so obs and tape agree on names and numbers.
     const game = this.requireGame();
@@ -2215,6 +2251,13 @@ async function handle(raw: string): Promise<boolean> {
           id,
           ok: true,
           result: session.nationObserve(request.nation),
+        });
+        return true;
+      case "tile_info":
+        writeResponse({
+          id,
+          ok: true,
+          result: session.tileInfo(request.x, request.y),
         });
         return true;
       case "cancel_attack":

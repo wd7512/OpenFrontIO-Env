@@ -153,6 +153,11 @@ def main(argv: list[str] | None = None) -> int:
         help="stop a game after this many decisions with no orders (0 disables)",
     )
     parser.add_argument(
+        "--guide-mode",
+        action="store_true",
+        help="ask for confirmation with consequences before each mutating order",
+    )
+    parser.add_argument(
         "--require-calc",
         action="store_true",
         help="refuse a player attack unless calculate_attack ran first",
@@ -221,6 +226,7 @@ def main(argv: list[str] | None = None) -> int:
             "OPENFRONT_RECORD_DIR": str(out.resolve()),
             "OPENFRONT_RUN_DIR": str(out.resolve()),
             **({"OPENFRONT_REQUIRE_CALC": "1"} if args.require_calc else {}),
+            **({"OPENFRONT_GUIDE_MODE": "1"} if args.guide_mode else {}),
             "OPENFRONT_MAX_TICKS": str(args.max_ticks),
             "OPENFRONT_MAX_IDLE_DECISIONS": str(args.max_idle_decisions),
         },

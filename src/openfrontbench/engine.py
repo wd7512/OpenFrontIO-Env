@@ -261,6 +261,10 @@ class EngineWorker:
             {"cmd": "nation_body", "nation": nation, "body": body}
         )
 
+    def tile_info(self, x: object, y: object) -> dict[str, Any]:
+        """Return terrain and owner label for one tile (read-only)."""
+        return self._request({"cmd": "tile_info", "x": x, "y": y})
+
     def nation_observe(self, nation: object) -> dict[str, Any]:
         """Return a small read-only observation for one nation.
 

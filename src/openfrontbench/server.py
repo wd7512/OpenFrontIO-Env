@@ -250,6 +250,36 @@ def _capture_run_artifacts(session: GameSession, reply: dict[str, Any]) -> None:
 
 
 @mcp.tool()
+async def set_guide_mode(ctx: Context, enabled: bool) -> str:
+    """Toggle guide mode. When on, every mutating order first returns a confirmation with its consequences (troops left, defender strength, ally warning, gold cost, nuke target ownership); call confirm_order to execute it or discard_order to drop it."""
+    return json.dumps(await asyncio.to_thread(_session_of(ctx).set_guide_mode, enabled))
+
+
+@mcp.tool()
+async def get_pending_order(ctx: Context) -> str:
+    """The order waiting for confirmation in guide mode, if any."""
+    return json.dumps(await asyncio.to_thread(_session_of(ctx).pending_order))
+
+
+@mcp.tool()
+async def confirm_order(ctx: Context) -> str:
+    """Answer yes to the pending guide-mode confirmation: execute it."""
+    return json.dumps(await asyncio.to_thread(_session_of(ctx).confirm_order))
+
+
+@mcp.tool()
+async def discard_order(ctx: Context) -> str:
+    """Answer no to the pending guide-mode confirmation: drop it."""
+    return json.dumps(await asyncio.to_thread(_session_of(ctx).discard_order))
+
+
+@mcp.tool()
+async def get_tile_info(ctx: Context, x: int, y: int) -> str:
+    """Read-only lookup for one tile: terrain (water/land/impassable) and owner label (human, nation-N, tribe-N, terra-nullius). Useful before aiming nukes or posts."""
+    return json.dumps(await asyncio.to_thread(_session_of(ctx).tile_info, x, y))
+
+
+@mcp.tool()
 async def calculate_attack(
     ctx: Context, target: str, percent: StrictInt | str = 40
 ) -> str:

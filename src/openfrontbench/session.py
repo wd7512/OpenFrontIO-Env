@@ -131,6 +131,9 @@ class GameSession:
         self._stall_decisions = 0
         self._calc_at: dict[str, int] = {}
         self._last_order_decision = 0
+        self._guide_mode = os.environ.get("OPENFRONT_GUIDE_MODE") == "1"
+        self._confirming = False
+        self._pending: dict[str, Any] | None = None
 
     def start(
         self,
@@ -242,6 +245,13 @@ class GameSession:
             self._require_running()
             return self._project("running")
 
+    def tile_info(self, x: object, y: object) -> dict[str, Any]:
+        """Read-only terrain/owner lookup for one tile."""
+        with self._lock:
+            self._require_running()
+            assert self._engine is not None
+            return self._engine.tile_info(x, y)
+
     def grid(self, step: object = 12) -> dict[str, Any]:
         """Read-only downsampled ownership grid (no game mutation)."""
         with self._lock:
@@ -277,6 +287,149 @@ class GameSession:
         with self._lock:
             self._require_open()
             return {"notes": list(self._notes)}
+
+    def set_guide_mode(self, enabled: object) -> dict[str, Any]:
+        """Toggle guide mode (mutating orders ask for confirmation first)."""
+        if not isinstance(enabled, bool):
+            raise SessionError("enabled must be a boolean")
+        with self._lock:
+            self._require_open()
+            self._guide_mode = enabled
+            if not enabled:
+                self._pending = None
+            return {"guide_mode": enabled}
+
+    def pending_order(self) -> dict[str, Any]:
+        """The order waiting for confirmation, if any."""
+        with self._lock:
+            return {"pending": self._pending}
+
+    def discard_order(self) -> dict[str, Any]:
+        """Answer 'no' to the pending confirmation."""
+        with self._lock:
+            pending, self._pending = self._pending, None
+            return {"discarded": pending is not None}
+
+    def confirm_order(self) -> dict[str, Any]:
+        """Answer 'yes': execute the pending order exactly as proposed."""
+        with self._lock:
+            pending = self._pending
+            if pending is None:
+                raise SessionError("no pending order to confirm")
+            self._pending = None
+            self._confirming = True
+            try:
+                method = getattr(self, pending["method"])
+                result = method(**pending["kwargs"])
+            finally:
+                self._confirming = False
+            result["confirmed"] = True
+            return result
+
+    def _guide(
+        self,
+        method: str,
+        kwargs: dict[str, Any],
+        consequences: list[str],
+    ) -> dict[str, Any] | None:
+        """Return a confirmation prompt instead of executing when guiding."""
+        if not self._guide_mode or self._confirming:
+            return None
+        self._pending = {
+            "method": method,
+            "kwargs": kwargs,
+            "consequences": consequences,
+        }
+        return {
+            "status": "confirmation-required",
+            "order": method,
+            "consequences": consequences,
+            "confirm_with": "confirm_order",
+            "discard_with": "discard_order",
+        }
+
+    def _attack_consequences(self, target: object, percent: object) -> list[str]:
+        assert self._snapshot is not None
+        human = self._snapshot["human"]
+        troops = float(human["troops"])
+        max_troops = float(human.get("maxTroops") or 0)
+        share = int(percent) if isinstance(percent, int) else 0
+        send = troops * share / 100
+        left = troops - send
+        lines = [
+            f"send {send:,.0f} troops ({share}% of {troops:,.0f}) at {target}",
+            f"you keep {left:,.0f} troops"
+            + (f" ({left / max_troops:.0%} of max)" if max_troops else ""),
+        ]
+        incoming = sum(
+            float(a.get("troops") or 0)
+            for a in self._snapshot.get("incoming_attacks", [])
+            if not a.get("retreating")
+        )
+        if incoming:
+            lines.append(f"incoming on you right now: {incoming:,.0f}")
+        label = str(target)
+        if label == "expand":
+            lines.append("neutral land: no counterattack")
+            return lines
+        defender = None
+        if label.startswith("nation-"):
+            index = int(label.split("-")[1]) - 1
+            nations = self._snapshot.get("nations", [])
+            if 0 <= index < len(nations):
+                defender = nations[index]
+        else:
+            defender = next(
+                (t for t in self._snapshot.get("tribe_list", []) if t["id"] == label),
+                None,
+            )
+        if defender is not None:
+            lines.append(
+                f"defender {defender.get('name', '?')}: "
+                f"{float(defender['troops']):,.0f} troops on "
+                f"{int(defender['tiles']):,} tiles"
+            )
+            if defender.get("alive") is False:
+                lines.append("defender is already dead")
+        if any(a["id"] == label for a in self._snapshot.get("alliances", [])):
+            lines.append("WARNING: this is your ALLY - attacking breaks the alliance")
+        return lines
+
+    def _build_consequences(self, unit: object, x: object, y: object) -> list[str]:
+        assert self._snapshot is not None
+        human = self._snapshot["human"]
+        gold = float(human["gold"] or 0)
+        cost = (human.get("nextCosts") or {}).get(str(unit))
+        lines = [
+            f"build {unit} at ({x}, {y})"
+            + (f" for {int(cost):,} gold" if cost is not None else "")
+            + f"; you hold {gold:,.0f} gold"
+        ]
+        if str(unit) in ("atom-bomb", "hydrogen-bomb", "mirv"):
+            try:
+                info = self.tile_info(x, y)
+            except Exception:
+                info = None
+            if info:
+                lines.append(f"target tile owner: {info['owner']} ({info['terrain']})")
+                if info["owner"] == "human":
+                    lines.append("WARNING: this nuke lands on YOUR OWN territory")
+        return lines
+
+    def _break_consequences(self, target: object) -> list[str]:
+        return [
+            f"break the alliance with {target}",
+            "you lose the alliance shield and take a betrayal debuff; "
+            "that player and others may attack you",
+        ]
+
+    def _donate_consequences(
+        self, target: object, amount: object, kind: str
+    ) -> list[str]:
+        return [
+            f"donate {kind} {amount} to {target}",
+            "donations are only accepted between allies",
+        ]
 
     def end_decision(self, expected: int | None = None) -> dict[str, Any]:
         """Advance exactly ``DECISION_TICKS`` sim ticks for one decision.
@@ -525,6 +678,13 @@ class GameSession:
                     f"{self._valid_targets()}, got {target!r}"
                 )
             share = self._check_percent(percent)
+            gate = self._guide(
+                "order_attack",
+                {"target": target, "percent": share},
+                self._attack_consequences(target, share),
+            )
+            if gate is not None:
+                return gate
             if (
                 os.environ.get("OPENFRONT_REQUIRE_CALC") == "1"
                 and isinstance(target, str)
@@ -580,6 +740,17 @@ class GameSession:
         assert self._snapshot is not None
         current = float(self._snapshot["human"]["troops"])
         percent = troops_to_percent(float(troops), current)
+        gate = self._guide(
+            "order_attack_troops",
+            {
+                "target": target,
+                "troops": float(troops),
+                "acknowledge_risk": acknowledge_risk,
+            },
+            self._attack_consequences(target, percent),
+        )
+        if gate is not None:
+            return gate
         payload = self.order_attack(target, percent, acknowledge_risk)
         payload["requested_troops"] = float(troops)
         payload["effective_percent"] = percent
@@ -635,6 +806,17 @@ class GameSession:
                     )
             share = self._check_percent(percent)
             troops = self._attack_troops(share)
+            gate = self._guide(
+                "order_boat_attack",
+                {"x": x, "y": y, "percent": share},
+                [
+                    f"send a landing of {troops:,.0f} troops ({share}%) to ({x}, {y})",
+                    "boats can be intercepted by warships; landing on your "
+                    "own tile refunds only 75%",
+                ],
+            )
+            if gate is not None:
+                return gate
             assert self._engine is not None
             try:
                 snapshot = self._engine.boat_attack(x=x, y=y, troops=troops)
@@ -748,6 +930,19 @@ class GameSession:
             height = int(self._snapshot["height"])
             tile_x = self._check_tile("x", x, width)
             tile_y = self._check_tile("y", y, height)
+            gate = self._guide(
+                "order_build",
+                {
+                    "unit": unit,
+                    "x": tile_x,
+                    "y": tile_y,
+                    "rocket_direction_up": rocket_direction_up,
+                    "amount": stack,
+                },
+                self._build_consequences(unit, tile_x, tile_y),
+            )
+            if gate is not None:
+                return gate
             assert self._engine is not None
             try:
                 snapshot = self._engine.build_unit(
@@ -888,6 +1083,13 @@ class GameSession:
         with self._lock:
             self._require_running()
             label = self._check_diplo_target(target)
+            gate = self._guide(
+                "order_break_alliance",
+                {"target": label},
+                self._break_consequences(label),
+            )
+            if gate is not None:
+                return gate
             return self._diplo_order_inner("alliance-broken", "break_alliance", label)
 
     def order_embargo(self, target: object, action: object) -> dict[str, Any]:
@@ -909,6 +1111,13 @@ class GameSession:
             self._require_running()
             label = self._check_diplo_target(target)
             coins = self._check_donation(amount)
+            gate = self._guide(
+                "order_donate_gold",
+                {"target": label, "amount": coins},
+                self._donate_consequences(label, coins, "gold"),
+            )
+            if gate is not None:
+                return gate
             return self._diplo_order_inner("gold-donated", "donate_gold", label, coins)
 
     def order_donate_troops(self, target: object, amount: object) -> dict[str, Any]:
@@ -917,6 +1126,13 @@ class GameSession:
             self._require_running()
             label = self._check_diplo_target(target)
             count = self._check_donation(amount)
+            gate = self._guide(
+                "order_donate_troops",
+                {"target": label, "amount": count},
+                self._donate_consequences(label, count, "troops"),
+            )
+            if gate is not None:
+                return gate
             return self._diplo_order_inner(
                 "troops-donated", "donate_troops", label, count
             )
