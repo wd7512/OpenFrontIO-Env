@@ -558,3 +558,15 @@ Same world (TIER01), Meta Muse Ember, guide mode unless noted:
   how small each individual attack is.
 - Consequence: per-attack rules cannot enforce R1. The next test is a state
   floor: "Attack only while troops are at least 60% of max_troops."
+
+## 2026-12-14 17:56 UTC - R1 conclusion: not fixable through the harness
+- 14 rule formulations and 2 guide-mode mechanisms were tested. None made R1
+  pass (zero attacks below 30% of max).
+- Best single sample: floor60 with 8 violations; its direct replicate had 26.
+  So even the best result is variance, not convergence.
+- Diagnosis of why: the reserve is a cumulative state constraint. The model
+  will obey a per-attack rule exactly (all 82 attacks at 30% once) and still
+  drain the army geometrically.
+- Remaining levers are outside the prompt/harness: a hard interface
+  restriction (rejected by the user) or a different model (restricted to
+  Meta Muse Ember). Stated plainly rather than claiming progress.
