@@ -356,3 +356,15 @@ Per-game means (survivorship confound - longer games accumulate actions):
 - Britannia games are slow (~12 s/decision); the 2400 s timeout catches them
   mid-game. The 10k-tick cap would end them at 200 decisions naturally.
 - Replacements on R1PROBE4: composed r1-cap + require-calc, and its control.
+
+## 2026-12-14 02:40 UTC - r1-arithmetic also fixes R1 (R1PROBE1)
+| variant | decisions | tiles | R1 | R11 |
+|---|---|---|---|---|
+| baseline | 45 | 0 | FAIL 29 | 21/26 |
+| r1-postcheck | 76 | 85 | FAIL 17 | - |
+| r1-cap | 120 | 59,010 | PASS 0 | 31/65 |
+| **r1-arithmetic** | **120** | **72,021** | **PASS 0** | **3/18** |
+- Two wordings now fix R1 on the same world. Arithmetic made far fewer
+  attacks (18 vs 65) and had much better R11, but that may be caution rather
+  than a rule effect. Replicate arithmetic on R1PROBE3 (next to baseline-3
+  and cap-3) before choosing.
