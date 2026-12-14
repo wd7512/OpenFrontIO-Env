@@ -52,3 +52,9 @@ Updated: 2026-12-13 ~14:10 UTC.
 - launch_player now supports the Meta OpenAI-compatible provider
   (model "meta/muse-ember-1.1"); it works as soon as billing is fixed.
 - The pool keeps retrying with backoff and resumes when a limit resets.
+
+## 2026-12-14 - model policy (user-set)
+- ONE model only: `meta/muse-ember-1.1` through the Meta API route
+  (https://api.meta.ai/v1, key in gitignored .env.local).
+- Do nothing with the OpenCode route (`opencode-go/*`, `opencode/*`); no
+  Muse Spark, no Hy4 Flash, no other models.
