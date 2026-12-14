@@ -335,3 +335,16 @@ Per-game means (survivorship confound - longer games accumulate actions):
 - Both confirm R1/R11 as the dominant failure; neither wording fixed them.
   Replacements: a baseline control on the same R1PROBE1 world and a second
   r1-cap replicate on R1PROBE2.
+
+## 2026-12-14 02:30 UTC - r1-cap works on the first matched world
+- R1PROBE1 (Britannia 5 Hard, Meta Muse Ember), first matched comparison:
+  | variant | decisions | tiles | R1 |
+  |---|---|---|---|
+  | baseline | 45 | 0 (eliminated) | FAIL, 29 attacks <30% max |
+  | r1-postcheck | 76 | 85 | FAIL, 17 attacks |
+  | **r1-cap** | **120 (cap)** | **59,010** | **PASS, 0 attacks, worst exactly 30%** |
+- "Treat safe_attack_percent as a hard ceiling" is the first prompt-only change
+  that fixes R1 and extends survival to the whole decision budget.
+- It does not fix R11 (31/65 attacks still below the strongest neighbour).
+- Replicates running: r1-cap-2 (R1PROBE2), r1-cap-3 (R1PROBE3), each with a
+  paired baseline control. Fold into rules.md R1 if they repeat.
