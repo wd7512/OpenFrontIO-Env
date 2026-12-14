@@ -329,13 +329,15 @@ def evaluate(run: Run) -> list[dict[str, Any]]:
             " (port N/A on plains)",
         )
     else:
-        ok = city is not None and port is not None and city <= 20 and port <= 20
+        # A city costs 125k gold, which the human cannot have before ~25
+        # decisions; a port waits for both gold and a coastal tile.
+        ok = city is not None and port is not None and city <= 25 and port <= 40
         add(
             "R6",
             "PASS" if ok else "FAIL",
             f"city at {city if city is not None else 'never'}, "
             f"port at {port if port is not None else 'never'} "
-            "(within 20 decisions)",
+            "(city within 25, port within 40 decisions)",
         )
 
     # R7 stalls
