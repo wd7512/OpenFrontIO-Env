@@ -267,3 +267,14 @@ breaks 21, R5 diplomacy-first 18, R7 stalls 12, R8 notes 9.
   support (safe_attack_percent, neighbour numbers, build_sites/next_costs,
   calculate_attack). The next sample (pool runs after 23:10, which use all
   of them) is the test of whether tool feedback moves these rates.
+
+## 2026-12-14 00:10 UTC - enriched end_decision: still no adherence movement
+- 6 pool runs after the enriched reply (safe_attack_percent,
+  strongest_neighbour_troops, troop_fill_ratio in every end_decision):
+  R1 0/6, R11 0/6, R6 0/6, R9 3/6 - unchanged from the 66-run baseline.
+- Cumulative negative evidence: prose variants, attack guardrail, and now
+  reply-level constraint numbers all fail to move R1/R11. The model does
+  not condition attack size on the reserve.
+- Next lever: require a calculate_attack for a player target before
+  order_attack (R9 is the one rule that correlates with winning). It
+  constrains the process, not the choice.
