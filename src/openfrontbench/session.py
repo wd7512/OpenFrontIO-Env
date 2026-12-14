@@ -118,6 +118,7 @@ class GameSession:
         self._notes: list[dict[str, Any]] = []
         self._last_tiles: int | None = None
         self._stall_decisions = 0
+        self._calc_at: dict[str, int] = {}
 
     def start(
         self,
@@ -471,6 +472,7 @@ class GameSession:
                 )
             estimate["target"] = target
             estimate["percent"] = share
+            self._calc_at[target] = self._decision
             max_troops = float(self._snapshot["human"].get("maxTroops") or 0)
             estimate["max_troops"] = max_troops
             estimate["reserve_after"] = (
@@ -566,6 +568,16 @@ class GameSession:
                     f"{self._valid_targets()}, got {target!r}"
                 )
             share = self._check_percent(percent)
+            if (
+                os.environ.get("OPENFRONT_REQUIRE_CALC") == "1"
+                and isinstance(target, str)
+                and target.startswith(("nation-", "tribe-"))
+                and self._calc_at.get(target, -10) < self._decision - 1
+            ):
+                raise SessionError(
+                    f"call calculate_attack(target={target!r}) first: the "
+                    "combat numbers decide the exchange"
+                )
             safe = self._safe_attack_percent()
             if (
                 os.environ.get("OPENFRONT_ATTACK_GUARD") == "1"

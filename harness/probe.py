@@ -45,6 +45,10 @@ VARIANTS: dict[str, dict] = {
         "memory": ["memory/rules.md", "memory/mechanics.md"],
         "flags": ["--attack-guard"],
     },
+    "require-calc": {
+        "memory": ["memory/rules.md", "memory/mechanics.md"],
+        "flags": ["--require-calc"],
+    },
 }
 
 

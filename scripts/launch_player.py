@@ -138,6 +138,21 @@ def main(argv: list[str] | None = None) -> int:
     )
     parser.add_argument("--opencode-bin", default="opencode")
     parser.add_argument(
+        "--local-base-url",
+        default=None,
+        help="OpenAI-compatible local server, e.g. http://127.0.0.1:8050/v1",
+    )
+    parser.add_argument(
+        "--local-model",
+        default="unsloth/Qwen4-35B-A3B-GGUF:UD-Q4_K_M",
+        help="model id served by the local endpoint",
+    )
+    parser.add_argument(
+        "--require-calc",
+        action="store_true",
+        help="refuse a player attack unless calculate_attack ran first",
+    )
+    parser.add_argument(
         "--attack-guard",
         action="store_true",
         help="refuse attacks above safe_attack_percent unless acknowledged",
@@ -205,6 +220,7 @@ def main(argv: list[str] | None = None) -> int:
             "OPENFRONT_RECORD_DIR": str(out.resolve()),
             "OPENFRONT_RUN_DIR": str(out.resolve()),
             **({"OPENFRONT_ATTACK_GUARD": "1"} if args.attack_guard else {}),
+            **({"OPENFRONT_REQUIRE_CALC": "1"} if args.require_calc else {}),
         },
     )
     config = build_config(
@@ -238,6 +254,29 @@ def main(argv: list[str] | None = None) -> int:
         else {}
     )
     meta_key = dotenv.get("MUSE_API_KEY")
+    local_url = args.local_base_url
+    if local_url:
+        providers = config.setdefault("providers", {})
+        providers["local"] = {
+            "package": "@opencode/ai/providers/openai-compatible",
+            "name": "Local",
+            "settings": {
+                "baseURL": local_url,
+                "apiKey": "{env:LOCAL_API_KEY}",
+            },
+            "models": {
+                args.local_model: {
+                    "name": f"Local {args.local_model}",
+                    "type": "chat",
+                    "capabilities": {
+                        "tools": True,
+                        "input": ["text"],
+                        "output": ["text"],
+                    },
+                    "limit": {"context": 1048576, "output": 32768},
+                }
+            },
+        }
     if meta_key:
         providers = config.setdefault("providers", {})
         providers["meta"] = {
@@ -285,6 +324,8 @@ def main(argv: list[str] | None = None) -> int:
         env["MUSE_API_KEY"] = meta_key
     if dotenv.get("OPENROUTER_API_KEY"):
         env["OPENROUTER_API_KEY"] = dotenv["OPENROUTER_API_KEY"]
+    if local_url:
+        env["LOCAL_API_KEY"] = "local"
     env["OPENCODE_DISABLE_AUTOUPDATE"] = "true"
     prompt = build_prompt(args)
     (out / "player_prompt.md").write_text(prompt, encoding="utf-8")
