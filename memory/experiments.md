@@ -278,3 +278,18 @@ breaks 21, R5 diplomacy-first 18, R7 stalls 12, R8 notes 9.
 - Next lever: require a calculate_attack for a player target before
   order_attack (R9 is the one rule that correlates with winning). It
   constrains the process, not the choice.
+
+## 2026-12-14 00:40 UTC - what separates longer-surviving target games
+65 Meta Muse Ember target games: 7 survived >=100 decisions, 58 died earlier.
+Per-game means (survivorship confound - longer games accumulate actions):
+| intent | >=100 decisions | <100 decisions |
+|---|---|---|
+| attack | 107.3 | 29.4 |
+| allianceRequest | 8.7 | 5.4 |
+| breakAlliance | 2.0 | 0.4 |
+| boat | 15.1 | 2.0 |
+| build_unit | 11.9 | 3.5 |
+| upgrade_structure | 3.7 | 0.1 |
+- Survivors are *more active*, not more passive: more diplomacy, more
+  building, more war. But all 65 ended with 0 tiles, so activity alone does
+  not convert into a win. Even the longest runs still lose the late game.
