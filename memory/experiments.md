@@ -380,3 +380,13 @@ prompt now lists only the scenario, the exact start call, the available tools
 and the stop conditions. Calculators (calculate_attack/defense), raw grids,
 prices, build sites and relation/betrayals remain as state or model-invoked
 tools. Variants that encoded constant rules were dropped from the rotation.
+
+## 2026-12-14 02:50 UTC - early-compaction variant, World 10 Easy
+- --compact-buffer 400000, seed INDIV05: 200 decisions (hit the 10k-tick cap),
+  60,052 tiles, no winner, troops 47,806.
+- Prompt tokens still peaked at 648k despite the buffer, so compaction did not
+  keep the context small (it likely compacted and regrew).
+- Action rate stayed high (200 attacks, 148 overviews over 200 decisions), so
+  the late-game passivity seen in other runs did not happen here - but tiles
+  were lower than the 395k-cap run. Not evidence of an improvement, and the
+  35 rate-limit retries make it a noisy sample.
