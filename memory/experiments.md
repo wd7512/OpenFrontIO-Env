@@ -423,3 +423,5 @@ Same world (R1PROBE5, Britannia 5/60 Hard, Meta Muse Ember):
 - At 200 decisions the clean-harness samples are 60k / 91k / 327k tiles -
   huge variance, and the win threshold needs roughly 231+ decisions. The
   20k-tick cap on the recipe probe is the response.
+- ember-world10-easy-c: 200 decisions (10k cap), 349,599 tiles (53.7%), 4.2M
+  troops, no winner - the best 200-decision sample so far, still capped.
