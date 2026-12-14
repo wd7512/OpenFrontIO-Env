@@ -1,4 +1,4 @@
-# FINAL REPORT (through 2026-12-13 23:10 UTC)
+# FINAL REPORT (2026-12-14 18:30 UTC)
 
 ## Goal and outcome
 
@@ -63,6 +63,9 @@ Everything is on `research/llm-harness`:
 | Prompt-variant probe | **negative**: after controlling for game length, extra prose variants did not raise adherence (baseline 65% vs 58%/62% in the first 50 decisions) |
 | Attack-guardrail probe | **negative** on adherence (67% vs 58% first-50), though guardrail runs survived longer |
 | Rule adherence analysis | R9 (calculated attack pinning the loss floor) separates wins from losses (82% vs 39% pass); R1/R11 fail in nearly every run |
+| R6 rule (city+port when affordable) | followed in 3 of 4 samples - the only instruction that mostly holds |
+| R1 loop | **negative**: 14 formulations and 2 guide mechanisms never made R1 pass; a per-attack "always 30%" rule was obeyed exactly (82/82) and the army still drained geometrically - the reserve is a cumulative constraint |
+| Map hypothesis | **closed**: R1 fails identically on Britannia worlds and the World seed where a win is known |
 
 ## Context degradation (measured)
 
