@@ -348,3 +348,11 @@ Per-game means (survivorship confound - longer games accumulate actions):
 - It does not fix R11 (31/65 attacks still below the strongest neighbour).
 - Replicates running: r1-cap-2 (R1PROBE2), r1-cap-3 (R1PROBE3), each with a
   paired baseline control. Fold into rules.md R1 if they repeat.
+
+## 2026-12-14 02:35 UTC - two Britannia runs hit the 40-min timeout
+- require-calc (INDIV07): 83 decisions, R1 FAIL 74 attacks, R9 FAIL 2,
+  R11 34/45. Timeout, no winner.
+- absolute-troop (INDIV08): 99 decisions, timeout, no winner.
+- Britannia games are slow (~12 s/decision); the 2400 s timeout catches them
+  mid-game. The 10k-tick cap would end them at 200 decisions naturally.
+- Replacements on R1PROBE4: composed r1-cap + require-calc, and its control.
