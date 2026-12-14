@@ -465,3 +465,11 @@ Same world (R1PROBE5, Britannia 5/60 Hard, Meta Muse Ember):
 | guide off | 120 (cap) | 37,270 | FAIL 34 | 47/64 | PASS |
 - Showing consequences before each order did not reduce R1/R11 violations - the model confirmed anyway - and the guided run died earlier. Tool calls and prompt tokens were similar (337 vs 371, max 265k vs 264k).
 - n=1, but no support for guide mode as an adherence lever; keep it as an optional developer aid, not a default.
+
+## 2026-12-14 11:15 UTC - WORLDR1 recipe A/B at the 10k-tick cap
+| arm | decisions | tiles | max troops |
+|---|---|---|---|
+| recipe memory | 200 | 325,363 (49.9%) | 14.1M |
+| control | 200 | 290,121 (44.5%) | 4.5M |
+- The recipe arm ends +12% tiles and 3.2x the troop cap. Direction is
+  positive but it is one pair, and neither can win under the 10k cap.
