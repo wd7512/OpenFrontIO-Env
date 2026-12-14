@@ -325,3 +325,13 @@ Per-game means (survivorship confound - longer games accumulate actions):
   R8 (no notes), R9 (1 attack without calculate_attack), R11 (8/8 attacks
   below the strongest neighbour). Same reserve/neighbour failure as always.
 - Next variant launched in the freed slot: dense-FFA on Britannia 5 Hard.
+
+## 2026-12-14 02:10 UTC - variant games scored
+- absolute-troop sizing, World 10 Medium (INDIV03): eliminated at decision 46,
+  peak 10,700. R1 9 attacks <30% max, R11 7/9 below the strongest neighbour.
+- dense-FFA memory, Britannia 5 Hard (INDIV10): peak 27,317 tiles (strong
+  growth) but eliminated at decision 45. R1 31 attacks, R11 26/30, R9 6
+  attacks without calculate_attack.
+- Both confirm R1/R11 as the dominant failure; neither wording fixed them.
+  Replacements: a baseline control on the same R1PROBE1 world and a second
+  r1-cap replicate on R1PROBE2.
