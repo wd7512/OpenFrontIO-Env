@@ -32,7 +32,7 @@ SCENARIOS: list[dict[str, object]] = [
     {
         "map": "plains",
         "nations": 1,
-        "tribes": 25,
+        "tribes": 5,
         "difficulty": "hard",
         "max_decisions": 80,
         "timeout": 1800,

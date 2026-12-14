@@ -313,3 +313,8 @@ Per-game means (survivorship confound - longer games accumulate actions):
 - Deeper analysis needs paging the catalogue and decoding the keyframe
   stream (magic "OFRP38"); not done in this window. The header data alone is
   useful for macro questions (how real World games end, nuke usage).
+
+## 2026-12-14 01:50 UTC - plains fixture has a spawn capacity limit
+- plains (100x100, 10,000 land tiles) with 1 nation + 25 tribes failed to boot:
+  "not all nations spawned" after 4 attempts. 5 tribes is used instead.
+- Consequence: tribe-heavy probes must run on britannia/world, not plains.
