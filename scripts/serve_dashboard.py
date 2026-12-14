@@ -505,6 +505,17 @@ def run_card(run: dict[str, Any]) -> str:
     </a>"""
 
 
+def socket_path_open(path: Path) -> bool:
+    """Whether something is actually accepting connections on the socket."""
+    try:
+        with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as probe:
+            probe.settimeout(0.2)
+            probe.connect(str(path))
+        return True
+    except OSError:
+        return False
+
+
 def resources_strip() -> str:
     usage = shutil.disk_usage(".")
     try:
@@ -512,10 +523,14 @@ def resources_strip() -> str:
     except OSError:
         load1 = load5 = 0.0
     sockets = sorted(RUNS_DIR.glob("*/game.sock")) if RUNS_DIR.is_dir() else []
+    live = [sock for sock in sockets if socket_path_open(sock)]
+    stale = len(sockets) - len(live)
     cards = "".join(
-        f'<span class="res"><b>{html.escape(s.parent.name)}</b> listening</span>'
-        for s in sockets
+        f'<span class="res"><b>{html.escape(sock.parent.name)}</b> listening</span>'
+        for sock in live
     )
+    if stale:
+        cards += f'<span class="res">{stale} stale socket(s)</span>'
     return f"""
     <div class="resources">
       <span class="res"><b>{usage.free / 1e9:.0f} GB</b> disk free</span>
