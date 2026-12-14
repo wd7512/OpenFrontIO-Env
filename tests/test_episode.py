@@ -295,7 +295,6 @@ def test_overview_is_controlled_human_state_not_engine_internals() -> None:
             # max_troops/safe_attack_percent are engine-derived; pin only
             # that the cap is real and the safe slider is bounded.
             assert start["human"].pop("max_troops") > START_TROOPS
-            assert 0 <= start["human"].pop("safe_attack_percent") <= 100
             assert isinstance(start["human"].pop("build_sites"), dict)
             assert isinstance(start["human"].pop("next_costs"), dict)
             assert start["human"] == expected_human
@@ -309,7 +308,6 @@ def test_overview_is_controlled_human_state_not_engine_internals() -> None:
             assert is_err is False
             overview = json.loads(ov_text)
             assert overview["human"].pop("max_troops") > START_TROOPS
-            assert 0 <= overview["human"].pop("safe_attack_percent") <= 100
             overview["human"].pop("build_sites")
             overview["human"].pop("next_costs")
             assert overview["human"] == start["human"]

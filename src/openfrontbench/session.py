@@ -236,34 +236,11 @@ class GameSession:
                     self._label = MATCH_LABEL
             return self._project("started")
 
-    def overview(self, detail: object = "full") -> dict[str, Any]:
-        """Pure query: returns the current human state without ticking.
-
-        ``detail="auto"`` trims the nation list to the players that matter
-        for a decision (every bordering nation plus the top 8 by tiles),
-        which keeps long games' context small; ``"full"`` returns all.
-        """
+    def overview(self) -> dict[str, Any]:
+        """Pure query: returns the current human state without ticking."""
         with self._lock:
             self._require_running()
-            payload = self._project("running")
-            if detail == "auto":
-                nations = payload["nations"]
-                top = sorted(
-                    (n for n in nations if n.get("alive", True)),
-                    key=lambda n: n["tiles"],
-                    reverse=True,
-                )[:8]
-                keep = {
-                    n["id"]
-                    for n in nations
-                    if n.get("borders_human") or not n.get("alive", True)
-                } | {n["id"] for n in top}
-                payload["nations"] = [n for n in nations if n["id"] in keep]
-                payload["nations_note"] = (
-                    f"{len(nations)} nations total; showing bordering, dead "
-                    "and top 8 by tiles (detail=full for all)"
-                )
-            return payload
+            return self._project("running")
 
     def grid(self, step: object = 12) -> dict[str, Any]:
         """Read-only downsampled ownership grid (no game mutation)."""
@@ -361,27 +338,10 @@ class GameSession:
                     "tiles": human["tiles"],
                 },
                 "stall_decisions": self._stall_decisions,
-                # The constraint belongs in the most-read reply: the model
-                # attacks right after end_decision without re-reading the
-                # overview, so safe percent and neighbour strength must be
-                # visible here too.
-                "safe_attack_percent": self._safe_attack_percent(),
-                "strongest_neighbour_troops": round(self._strongest_neighbour_troops()),
-                "troop_fill_ratio": round(
-                    float(human["troops"]) / float(human.get("maxTroops") or 1), 3
-                ),
                 **self._economy_hint(),
             }
             if max_ticks and self._tick >= max_ticks:
                 reply["tick_cap_reached"] = True
-                reply["hint"] = "tick cap reached: close the game and report"
-            if self._stall_decisions >= 5:
-                reply["stall_hint"] = (
-                    f"tiles unchanged for {self._stall_decisions} decisions: "
-                    "stop repeating orders - read the overview/grid, pick a "
-                    "different target, use a listed boat_target, build a city, "
-                    "or re-plan"
-                )
             return reply
 
     def _capture_record(self) -> None:
@@ -399,27 +359,6 @@ class GameSession:
             self._engine.flush_record()
         except Exception as exc:
             log.debug("record capture skipped: %s", exc)
-
-    def _strongest_neighbour_troops(self) -> float:
-        """Highest troop count among bordering nations and tribes."""
-        assert self._snapshot is not None
-        troops = [
-            float(n.get("troops") or 0)
-            for n in self._snapshot.get("nations", [])
-            if n.get("alive", True) and n.get("borders_human")
-        ] + [float(t.get("troops") or 0) for t in self._snapshot.get("tribe_list", [])]
-        return max(troops, default=0.0)
-
-    def _safe_attack_percent(self) -> int:
-        """Largest slider that keeps 25% max and stays above the strongest neighbour."""
-        assert self._snapshot is not None
-        troops = float(self._snapshot["human"]["troops"])
-        max_troops = float(self._snapshot["human"].get("maxTroops") or 0)
-        if troops <= 0:
-            return 0
-        # 30% reserve: below that the regen curve sags and a counter hurts.
-        floor = max(0.30 * max_troops, self._strongest_neighbour_troops())
-        return max(0, min(100, int((troops - floor) / troops * 100)))
 
     def _check_percent(self, percent: object) -> int:
         """Validate a slider percentage (1..100, the live client's control)."""
@@ -503,16 +442,6 @@ class GameSession:
             self._calc_at[target] = self._decision
             max_troops = float(self._snapshot["human"].get("maxTroops") or 0)
             estimate["max_troops"] = max_troops
-            estimate["reserve_after"] = (
-                float(self._snapshot["human"]["troops"]) - attack_troops
-            )
-            if max_troops > 0:
-                estimate["reserve_fraction_after"] = (
-                    estimate["reserve_after"] / max_troops
-                )
-            neighbour = self._strongest_neighbour_troops()
-            estimate["strongest_neighbour_troops"] = neighbour
-            estimate["reserve_vs_neighbour"] = estimate["reserve_after"] - neighbour
             return estimate
 
     def calculate_defense(self) -> dict[str, Any]:
@@ -606,17 +535,6 @@ class GameSession:
                     f"call calculate_attack(target={target!r}) first: the "
                     "combat numbers decide the exchange"
                 )
-            safe = self._safe_attack_percent()
-            if (
-                os.environ.get("OPENFRONT_ATTACK_GUARD") == "1"
-                and share > safe
-                and not acknowledge_risk
-            ):
-                raise SessionError(
-                    f"attack {share}% exceeds the safe {safe}% (25% reserve / "
-                    "strongest neighbour). Lower the percent, ally first, or "
-                    "pass acknowledge_risk=true to override."
-                )
             troops = self._attack_troops(share)
             assert self._engine is not None
             try:
@@ -627,33 +545,6 @@ class GameSession:
             self._tick = int(snapshot["tick"])
             payload = self._project("attack-ordered")
             payload["order"] = {"percent": share, "troops": troops}
-            human = self._snapshot["human"]
-            max_troops = float(human.get("maxTroops") or 0)
-            reserve = float(human["troops"]) - troops
-            if max_troops > 0:
-                payload["reserve_after"] = {
-                    "troops": reserve,
-                    "fraction_of_max": reserve / max_troops,
-                }
-                neighbour = self._strongest_neighbour_troops()
-                payload["strongest_neighbour_troops"] = neighbour
-                if reserve < 0.3 * max_troops:
-                    payload["warning"] = (
-                        f"low reserve: {reserve:.0f} troops left "
-                        f"({reserve / max_troops:.0%} of max) after this order"
-                    )
-                safe = int(payload["human"].get("safe_attack_percent") or 0)
-                if share > safe:
-                    payload["safe_percent_warning"] = (
-                        f"{share}% exceeds the safe {safe}% "
-                        "(25% reserve / strongest neighbour)"
-                    )
-                if neighbour > 0 and reserve < neighbour:
-                    payload["neighbour_warning"] = (
-                        f"after this order you have {reserve:.0f} troops but the "
-                        f"strongest bordering neighbour has {neighbour:.0f} - "
-                        "you are inviting an attack"
-                    )
             return payload
 
     def run_policy_decision(self) -> dict[str, Any]:
@@ -753,17 +644,6 @@ class GameSession:
             self._tick = int(snapshot["tick"])
             payload = self._project("boat-ordered")
             payload["order"] = {"percent": share, "troops": troops}
-            listed = [
-                (t.get("x"), t.get("y"))
-                for t in self._snapshot.get("boat_targets", [])
-                if isinstance(t, dict)
-            ]
-            if (x, y) not in listed:
-                payload["warning"] = (
-                    "target is not in boat_targets; the landing may be wasted "
-                    "(landing on your own tile refunds only 75%). "
-                    f"listed targets: {listed[:8]}"
-                )
             return payload
 
     def order_cancel_boat(self, unit_id: object) -> dict[str, Any]:
@@ -1138,9 +1018,8 @@ class GameSession:
             engine.close()
 
     def _economy_hint(self) -> dict[str, Any]:
-        """Deterministic gold-spending reminder across every structure."""
+        """Next price of every structure, straight from the engine."""
         assert self._snapshot is not None
-        gold = float(self._snapshot["human"]["gold"] or 0)
         raw = self._snapshot["human"].get("nextCosts") or {}
         costs: dict[str, int] = {}
         for label, value in raw.items():
@@ -1148,19 +1027,7 @@ class GameSession:
                 costs[label] = int(value)
             except (TypeError, ValueError):
                 continue
-        hint: dict[str, Any] = {"next_costs": costs}
-        affordable = sorted(
-            (label for label, cost in costs.items() if gold >= cost),
-            key=lambda label: costs[label],
-        )
-        if affordable:
-            listed = ", ".join(f"{label} ({costs[label]})" for label in affordable[:5])
-            hint["gold_hint"] = (
-                f"you hold {gold:.0f} gold; affordable now: {listed} - "
-                "build_sites lists valid tiles for city/port/defense-post/"
-                "missile-silo"
-            )
-        return hint
+        return {"next_costs": costs}
 
     def _project(self, status: str) -> dict[str, Any]:
         if status != "running":
@@ -1279,7 +1146,6 @@ class GameSession:
             {"id": ban["id"], "name": ban["name"]}
             for ban in self._snapshot.get("embargoes", [])
         ]
-        safe_percent = self._safe_attack_percent()
         return {
             "status": status,
             "scenario": self._scenario,
@@ -1300,10 +1166,6 @@ class GameSession:
                 "neutral_border": human.get("neutralBorder", False),
                 "build_sites": human.get("buildSites", {}),
                 "next_costs": human.get("nextCosts", {}),
-                # Largest slider that keeps 25% max and stays above the
-                # strongest bordering neighbour: a deterministic constraint
-                # the LLM can choose to respect.
-                "safe_attack_percent": safe_percent,
                 "gold": human["gold"],
                 **self._economy_hint(),
                 "tiles": human["tiles"],

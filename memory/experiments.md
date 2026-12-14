@@ -368,3 +368,15 @@ Per-game means (survivorship confound - longer games accumulate actions):
   attacks (18 vs 65) and had much better R11, but that may be caution rather
   than a rule effect. Replicate arithmetic on R1PROBE3 (next to baseline-3
   and cap-3) before choosing.
+
+## 2026-12-14 - harness design rule: clean state, no advice
+The user's rule: MCP tools and prompts present a clean representation of the
+game state; the harness may not edit raw values out (except absolute ->
+relative conversions) or hardcode constants, and should not inject advice.
+Applied: removed safe_attack_percent, strongest-neighbour aggregates,
+reserve-after blocks, gold_hint, stall_hint text, boat-target warnings,
+detail=auto nation filtering and the attack guard from the tool layer. The
+prompt now lists only the scenario, the exact start call, the available tools
+and the stop conditions. Calculators (calculate_attack/defense), raw grids,
+prices, build sites and relation/betrayals remain as state or model-invoked
+tools. Variants that encoded constant rules were dropped from the rotation.

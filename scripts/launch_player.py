@@ -75,25 +75,13 @@ def build_prompt(args: argparse.Namespace) -> str:
         f'game_start_solo_game(map="{args.map}", nations={args.nations}, '
         f'tribes={args.tribes}, difficulty="{args.difficulty}"{spawn}{game_id})\n\n'
         f"You may make at most {args.max_decisions} decisions (one decision = "
-        "50 ticks). That is a ceiling, not a target: keep playing until you "
-        "win or are eliminated.\n"
-        "- Read the overview before every decision; it lists your troops, "
-        "max troops, gold, bordering nations and tribes, boats and diplomacy.\n"
-        "- Use game_order_attack for expansion and war, game_order_build for "
-        "cities/posts, the alliance tools for diplomacy, and "
-        "game_end_decision to advance 50 ticks.\n"
-        "- game_get_grid shows the ownership map; game_calculate_attack "
-        "returns exact combat numbers for a target and slider percent.\n"
-        "- Keep your plan and key numbers in game_add_note; game_get_notes "
-        "reads them back after context compaction.\n"
-        "- If the overview says `alive` is false you have been eliminated: "
-        "stop playing, call game_close_game and report.\n"
-        "- If a reply contains `stall_hint` (tiles unchanged for 5 "
-        "decisions), stop repeating orders: re-read the overview and grid, "
-        "pick a different target, and only use listed boat_targets.\n"
-        "- Size attacks from observed troops: A >= 1.667*D pins the cheapest "
-        "loss regime (D = defender troops). Never leave troops idle while "
-        "there is neutral land or a beatable target.\n"
+        "50 ticks).\n"
+        "- The game tools are yours: get_overview, get_grid, get_map_image, "
+        "calculate_attack, calculate_defense, add_note/get_notes, "
+        "order_attack (percent or absolute troops), order_boat_attack, "
+        "order_build, the alliance/diplomacy tools, end_decision, "
+        "close_game.\n"
+        "- If the overview says `alive` is false you have been eliminated.\n"
         f"{memory}\n"
         "When the game ends (winner set, or you are eliminated), call "
         "game_close_game and finish with a short report: winner, final tick, "
@@ -170,11 +158,6 @@ def main(argv: list[str] | None = None) -> int:
         help="refuse a player attack unless calculate_attack ran first",
     )
     parser.add_argument(
-        "--attack-guard",
-        action="store_true",
-        help="refuse attacks above safe_attack_percent unless acknowledged",
-    )
-    parser.add_argument(
         "--compact-buffer",
         type=int,
         default=None,
@@ -237,7 +220,6 @@ def main(argv: list[str] | None = None) -> int:
         environment={
             "OPENFRONT_RECORD_DIR": str(out.resolve()),
             "OPENFRONT_RUN_DIR": str(out.resolve()),
-            **({"OPENFRONT_ATTACK_GUARD": "1"} if args.attack_guard else {}),
             **({"OPENFRONT_REQUIRE_CALC": "1"} if args.require_calc else {}),
             "OPENFRONT_MAX_TICKS": str(args.max_ticks),
             "OPENFRONT_MAX_IDLE_DECISIONS": str(args.max_idle_decisions),

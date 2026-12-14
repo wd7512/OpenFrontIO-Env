@@ -9,17 +9,6 @@
   "hypothesis": "Control: rules+mechanics only. Does the base harness reach >50% adherence and any target win?"
  },
  {
-  "name": "require-calc",
-  "memory": [
-   "memory/rules.md",
-   "memory/mechanics.md"
-  ],
-  "flags": [
-   "--require-calc"
-  ],
-  "hypothesis": "Forcing calculate_attack before a player attack raises R9 adherence and survival."
- },
- {
   "name": "checklist",
   "memory": [
    "memory/rules.md",
@@ -60,45 +49,5 @@
   ],
   "flags": [],
   "hypothesis": "An explicit ally-first, tribe-first, only-overwhelm strategy survives dense FFA longer than the baseline rules."
- },
- {
-  "name": "r1-arithmetic",
-  "memory": [
-   "memory/rules.md",
-   "memory/mechanics.md",
-   "memory/probe-r1-arithmetic.md"
-  ],
-  "flags": [],
-  "hypothesis": "Writing the reserve arithmetic before each attack raises R1 adherence."
- },
- {
-  "name": "r1-cap",
-  "memory": [
-   "memory/rules.md",
-   "memory/mechanics.md",
-   "memory/probe-r1-cap.md"
-  ],
-  "flags": [],
-  "hypothesis": "Treating safe_attack_percent as a hard ceiling raises R1 adherence."
- },
- {
-  "name": "r1-example",
-  "memory": [
-   "memory/rules.md",
-   "memory/mechanics.md",
-   "memory/probe-r1-example.md"
-  ],
-  "flags": [],
-  "hypothesis": "A worked numeric example raises R1 adherence."
- },
- {
-  "name": "r1-postcheck",
-  "memory": [
-   "memory/rules.md",
-   "memory/mechanics.md",
-   "memory/probe-r1-postcheck.md"
-  ],
-  "flags": [],
-  "hypothesis": "A post-attack reserve check raises R1 adherence."
  }
 ]

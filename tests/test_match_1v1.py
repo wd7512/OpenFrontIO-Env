@@ -95,7 +95,6 @@ def test_1v1_lifecycle_through_tools() -> None:
                 "nations",
                 "attacks",
                 "incoming_attacks",
-                "nations_note",
             }
             assert set(overview["nations"][0]) == {
                 "id",
@@ -168,8 +167,6 @@ def test_britannia_solo_default_through_tools() -> None:
             estimate = json.loads(text)
             assert estimate["target"] == nation["id"]
             assert estimate["pins_loss_floor"] in (True, False)
-            assert "strongest_neighbour_troops" in estimate
-            assert "reserve_vs_neighbour" in estimate
             is_err, text = await _call(session, "calculate_defense", {})
             assert is_err is False, text
             defense = json.loads(text)
