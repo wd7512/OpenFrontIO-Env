@@ -287,6 +287,21 @@ async def order_attack(
 
 
 @mcp.tool()
+async def order_attack_troops(
+    ctx: Context,
+    target: str,
+    troops: float,
+    acknowledge_risk: bool = False,
+) -> str:
+    """Attack with an absolute troop count (converted to the production slider internally). Use it when you reason in troops - e.g. "send 1.8x the defender's troops but keep 30% of max" - instead of guessing a percent."""
+    return json.dumps(
+        await asyncio.to_thread(
+            _session_of(ctx).order_attack_troops, target, troops, acknowledge_risk
+        )
+    )
+
+
+@mcp.tool()
 async def order_cancel_attack(ctx: Context, attack_id: str = "") -> str:
     """Retreat a live outgoing attack by its id (from get_overview attacks). Unknown ids are rejected."""
     return json.dumps(

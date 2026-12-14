@@ -32,3 +32,13 @@ def test_erasure_scales_with_defender_size() -> None:
     large = attack_estimate(10_000.0, 1_000, 50_000.0)
     assert large["erasure_troops"] > small["erasure_troops"]
     assert large["defender_tiles"] == 1_000
+
+
+def test_troops_to_percent_rounds_up_and_clamps() -> None:
+    from openfrontbench.session import troops_to_percent
+
+    assert troops_to_percent(1_000, 10_000) == 10
+    assert troops_to_percent(1_001, 10_000) == 11  # never under-send
+    assert troops_to_percent(1, 10_000) == 1
+    assert troops_to_percent(20_000, 10_000) == 100
+    assert troops_to_percent(500, 0) == 1

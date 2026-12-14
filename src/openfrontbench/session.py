@@ -57,6 +57,17 @@ def attack_estimate(
     }
 
 
+def troops_to_percent(troops: float, current: float) -> int:
+    """Slider percent (1-100) that sends at most ``troops`` of ``current``.
+
+    Rounds up so the requested force is never under-sent, clamps to the
+    production slider bounds.
+    """
+    if current <= 0 or troops <= 0:
+        return 1
+    return max(1, min(100, math.ceil(100.0 * troops / current)))
+
+
 SMOKE_SCENARIO = "plains-human-smoke"
 
 SMOKE_LABEL = "single-human-smoke"
@@ -642,6 +653,29 @@ class GameSession:
             self._snapshot = snapshot
             self._tick = int(snapshot["tick"])
             return self._project("policy-decided")
+
+    def order_attack_troops(
+        self, target: object, troops: object, acknowledge_risk: bool = False
+    ) -> dict[str, Any]:
+        """Attack with an absolute troop count instead of a slider percent.
+
+        The percent is derived from the live troops so the LLM can reason in
+        the same unit as the defender's troops and its own reserve.
+        """
+        if (
+            isinstance(troops, bool)
+            or not isinstance(troops, (int, float))
+            or not math.isfinite(float(troops))
+            or float(troops) <= 0
+        ):
+            raise SessionError(f"troops must be a positive number, got {troops!r}")
+        assert self._snapshot is not None
+        current = float(self._snapshot["human"]["troops"])
+        percent = troops_to_percent(float(troops), current)
+        payload = self.order_attack(target, percent, acknowledge_risk)
+        payload["requested_troops"] = float(troops)
+        payload["effective_percent"] = percent
+        return payload
 
     def order_cancel_attack(self, attack_id: object) -> dict[str, Any]:
         """Retreat a live outgoing attack by its id, then project.
