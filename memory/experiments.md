@@ -457,3 +457,11 @@ Same world (R1PROBE5, Britannia 5/60 Hard, Meta Muse Ember):
   it is your own territory). confirm_order executes exactly the proposed
   order; discard_order drops it.
 - Covered by an MCP test; full suite 432 passed, 1 pre-existing failure.
+
+## 2026-12-14 11:15 UTC - guide-mode A/B (GUIDE01, Britannia 5/60 Hard)
+| arm | decisions | tiles | R1 | R11 | R3 |
+|---|---|---|---|---|---|
+| guide on | 102 | 0 (eliminated) | FAIL 36 | 46/56 | FAIL (1 break) |
+| guide off | 120 (cap) | 37,270 | FAIL 34 | 47/64 | PASS |
+- Showing consequences before each order did not reduce R1/R11 violations - the model confirmed anyway - and the guided run died earlier. Tool calls and prompt tokens were similar (337 vs 371, max 265k vs 264k).
+- n=1, but no support for guide mode as an adherence lever; keep it as an optional developer aid, not a default.
