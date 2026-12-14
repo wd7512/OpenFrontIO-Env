@@ -377,6 +377,18 @@ class GameSession:
         )
         if incoming:
             lines.append(f"incoming on you right now: {incoming:,.0f}")
+        strongest = max(
+            (
+                float(n.get("troops") or 0)
+                for n in self._snapshot.get("nations", [])
+                if n.get("alive", True) and n.get("borders_human")
+            ),
+            default=0.0,
+        )
+        if strongest:
+            lines.append(
+                f"strongest bordering nation right now: {strongest:,.0f} troops"
+            )
         label = str(target)
         if label == "expand":
             lines.append("neutral land: no counterattack")

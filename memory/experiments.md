@@ -489,3 +489,13 @@ All six tiers on the same world (TIER01, Britannia 5/60 Hard, Meta Muse Ember).
   the 313-char base is the best sample in the matched window.
 - Consistent with earlier probes: prose rules do not steer this model's
   reserve/neighbour behaviour; keep the instruction file minimal.
+
+## 2026-12-14 12:20 UTC - R1 iteration loop (guide mode + rule adjustments)
+Round 1 (25%/40% opening rule, plain guide): R1 FAIL 42 / 40 attacks.
+Round 2 (same rules + confirm_order requires a written reason):
+- reason25: survived to the 120-decision cap but R1 FAIL 58 attacks.
+- reason40: eliminated at 50 decisions, R1 FAIL 35.
+Round 3 running: strongest-neighbour line in the guide consequences + a
+reflective-question rule.
+No adjustment has yet made R1 pass; if round 3 fails, R1 is recorded as not
+fixable by prompt/guide changes for this model and the loop moves on.
