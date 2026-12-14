@@ -473,3 +473,19 @@ Same world (R1PROBE5, Britannia 5/60 Hard, Meta Muse Ember):
 | control | 200 | 290,121 (44.5%) | 4.5M |
 - The recipe arm ends +12% tiles and 3.2x the troop cap. Direction is
   positive but it is one pair, and neither can win under the 10k cap.
+
+## 2026-12-14 11:40 UTC - tiered learning restart (one file, <600 chars, guide mode)
+All six tiers on the same world (TIER01, Britannia 5/60 Hard, Meta Muse Ember).
+| tier | chars | decisions | adherence full | adherence first 20 |
+|---|---|---|---|---|
+| 0 | 313 | 48 | 55% | **70%** |
+| 1 | 369 | 96 | 45% | 60% |
+| 2 | 421 | 48 | 60% | 60% |
+| 3 | 480 | 44 | 60% | 60% |
+| 4 | 521 | 55 | 36% | 55% |
+| 5 | 577 | 78 | 36% | 60% |
+- R1, R6 and R11 fail at every tier; R3/R5/R9 pass at every tier (even
+  tier 0 with no rules). Adding one rule at a time did not raise adherence -
+  the 313-char base is the best sample in the matched window.
+- Consistent with earlier probes: prose rules do not steer this model's
+  reserve/neighbour behaviour; keep the instruction file minimal.
